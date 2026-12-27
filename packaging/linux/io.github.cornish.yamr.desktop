@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=yamr
+GenericName=Markdown Reader
+Comment=Yet another Markdown reader: fast, predictable, no bloat
+Exec=yamr %F
+Icon=io.github.cornish.yamr
+Terminal=false
+Categories=Office;Viewer;TextTools;
+MimeType=text/markdown;text/x-markdown;
+Keywords=markdown;md;reader;viewer;document;
+StartupWMClass=yamr
