@@ -1151,6 +1151,8 @@ void MainWindow::showLinkTarget(const QUrl &url)
     QString text = url.toDisplayString();
     if (url.scheme().isEmpty() && url.path().isEmpty())
         text = QStringLiteral("#") + url.fragment(QUrl::FullyDecoded);
+    else if (url.scheme() == QLatin1String("wikilink"))
+        text = QStringLiteral("[[%1]]").arg(url.toString(QUrl::RemoveScheme | QUrl::FullyDecoded));
     m_linkLabel->setText(m_linkLabel->fontMetrics().elidedText(
         text, Qt::ElideMiddle, qMax(200, centralWidget()->width() / 2)));
     m_linkLabel->adjustSize();

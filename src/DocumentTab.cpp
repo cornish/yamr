@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
@@ -60,6 +61,7 @@ DocumentTab::DocumentTab(const QString &filePath, QWidget *parent)
 
     m_view = new MarkdownView(this);
     m_view->setAccessibleName(QFileInfo(m_filePath).fileName());
+    m_view->setFileName(QFileInfo(m_filePath).fileName());
     m_view->document()->setBaseUrl(
         QUrl::fromLocalFile(QFileInfo(m_filePath).absolutePath() + QLatin1Char('/')));
 
@@ -326,6 +328,11 @@ void DocumentTab::linkActivated(const QUrl &url)
         return;
     }
 
+    if (scheme == QLatin1String("wikilink")) {
+        openWikilink(url.path(QUrl::FullyDecoded), fragment);
+        return;
+    }
+
     // Web, mail, and anything else with a real scheme: the system handles it.
     if (scheme.size() > 1 && scheme != QLatin1String("file")) {
         QDesktopServices::openUrl(url);
@@ -356,6 +363,64 @@ void DocumentTab::linkActivated(const QUrl &url)
         return;
     }
     QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+}
+
+// [[Note]], [[Note#Heading]], [[#Heading]]. Notes are found the way note
+// apps do it: by name, first beside this file, then anywhere under the
+// vault root (the nearest folder above holding ".obsidian"), or under this
+// file's folder when there is no vault.
+void DocumentTab::openWikilink(const QString &target, const QString &heading)
+{
+    const QString anchor = MarkdownRenderer::slugify(heading);
+    const QString name = target.trimmed();
+    if (name.isEmpty()) {
+        if (!scrollToAnchor(anchor))
+            emit statusMessage(tr("No heading \"%1\" in this document").arg(heading));
+        return;
+    }
+
+    const QString fileName = markdownSuffixes().contains(QFileInfo(name).suffix().toLower())
+        ? name
+        : name + QStringLiteral(".md");
+    const QDir here = QFileInfo(m_filePath).absoluteDir();
+
+    QString found;
+    if (QFileInfo(here.filePath(fileName)).isFile()) {
+        found = here.filePath(fileName);
+    } else {
+        QDir root = here;
+        for (QDir up = here; ; ) {
+            if (QFileInfo(up.filePath(QStringLiteral(".obsidian"))).isDir()) {
+                root = up;
+                break;
+            }
+            if (!up.cdUp())
+                break;
+        }
+        // Match on the file name alone (a target may include folders), case-
+        // insensitively, and give up after a bounded walk of a huge tree.
+        const QString wanted = QFileInfo(fileName).fileName();
+        const QString wantedPath = QDir::fromNativeSeparators(fileName);
+        QDirIterator it(root.absolutePath(), QDir::Files, QDirIterator::Subdirectories);
+        for (int seen = 0; it.hasNext() && seen < 20000; ++seen) {
+            const QString path = it.next();
+            if (it.fileName().compare(wanted, Qt::CaseInsensitive) == 0
+                && path.endsWith(wantedPath, Qt::CaseInsensitive)) {
+                found = path;
+                break;
+            }
+        }
+    }
+
+    if (found.isEmpty()) {
+        emit statusMessage(tr("No note named \"%1\"").arg(name));
+        return;
+    }
+    found = QFileInfo(found).absoluteFilePath();
+    if (found == m_filePath)
+        scrollToAnchor(anchor);
+    else
+        emit openFileRequested(found, anchor);
 }
 
 // ---------------------------------------------------------------------------

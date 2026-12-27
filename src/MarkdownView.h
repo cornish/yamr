@@ -24,6 +24,9 @@ public:
 
     QVariant loadResource(int type, const QUrl &name) override;
 
+    // File name used by "Copy Link to Heading" (e.g. "README.md").
+    void setFileName(const QString &name) { m_fileName = name; }
+
 signals:
     void zoomRequested(int steps);
     void backRequested();
@@ -34,10 +37,13 @@ protected:
     void wheelEvent(QWheelEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void changeEvent(QEvent *event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     int columnWidthPx() const;
+    QImage renderSvg(const QString &path) const;
 
+    QString m_fileName;
     int m_columnChars = 88;
     int m_appliedMargin = -1;
 };

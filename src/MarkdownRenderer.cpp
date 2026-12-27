@@ -7,6 +7,8 @@
 #include <QPalette>
 #include <QStyleHints>
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -158,6 +160,13 @@ struct Renderer
     size_t paragraphTagPos = std::string::npos;
     bool paragraphPatched = false;
 
+    // Open blockquotes: where each starts and where its body starts.
+    struct QuoteFrame {
+        size_t openPos;
+        size_t bodyPos;
+    };
+    std::vector<QuoteFrame> quoteStack;
+
     // Positions just past "<ul" for each open list, so a list that turns out
     // to hold task items can drop its bullets retroactively.
     std::vector<size_t> listTagPos;
@@ -211,16 +220,90 @@ struct Renderer
         out += "</pre></td></tr></table>\n";
     }
 
-    void openQuote()
+    static std::string quoteOpenTag(const QColor &bar, const char *bodyClass)
     {
-        out += "<table cellspacing=\"0\" cellpadding=\"0\" border=\"0\" "
-               "style=\"margin-top: 4px; margin-bottom: 12px;\">"
-               "<tr><td width=\"4\" bgcolor=\"";
-        out += colorName(theme.border);
-        out += "\"></td><td class=\"quotebody\">";
+        std::string tag = "<table cellspacing=\"0\" cellpadding=\"0\" border=\"0\" "
+                          "style=\"margin-top: 4px; margin-bottom: 12px;\">"
+                          "<tr><td width=\"4\" bgcolor=\"";
+        tag += colorName(bar);
+        tag += "\"></td><td class=\"";
+        tag += bodyClass;
+        tag += "\">";
+        return tag;
     }
 
-    void closeQuote() { out += "</td></tr></table>\n"; }
+    void openQuote()
+    {
+        quoteStack.push_back({out.size(), 0});
+        out += quoteOpenTag(theme.border, "quotebody");
+        quoteStack.back().bodyPos = out.size();
+    }
+
+    void closeQuote()
+    {
+        const QuoteFrame frame = quoteStack.back();
+        quoteStack.pop_back();
+        convertAlert(frame);
+        out += "</td></tr></table>\n";
+    }
+
+    // GitHub alerts: a quote whose first line is exactly "[!NOTE]" (or TIP,
+    // IMPORTANT, WARNING, CAUTION) becomes a colored callout with a title.
+    // Checked when the quote closes, by rewriting what was emitted for it;
+    // only positions before the quote are still pending, so nothing shifts.
+    void convertAlert(const QuoteFrame &frame)
+    {
+        static const struct { const char *marker; const char *title; QRgb light; QRgb dark; } kinds[] = {
+            {"NOTE", "Note", 0x0969da, 0x4493f8},
+            {"TIP", "Tip", 0x1a7f37, 0x3fb950},
+            {"IMPORTANT", "Important", 0x8250df, 0xab7df8},
+            {"WARNING", "Warning", 0x9a6700, 0xd29922},
+            {"CAUTION", "Caution", 0xd1242f, 0xf85149},
+        };
+        const std::string prefix = "<p>[!";
+        if (out.compare(frame.bodyPos, prefix.size(), prefix) != 0)
+            return;
+        const size_t nameStart = frame.bodyPos + prefix.size();
+        const size_t close = out.find(']', nameStart);
+        if (close == std::string::npos || close - nameStart > 10)
+            return;
+        const QByteArray name =
+            QByteArray::fromStdString(out.substr(nameStart, close - nameStart)).toUpper();
+        const auto *kind = std::find_if(std::begin(kinds), std::end(kinds),
+                                        [&](const auto &k) { return name == k.marker; });
+        if (kind == std::end(kinds))
+            return;
+
+        // The marker must be alone on its line: followed by a line break
+        // (more text follows in the same paragraph) or the paragraph's end.
+        size_t after = close + 1;
+        while (after < out.size() && (out[after] == ' ' || out[after] == '\t'))
+            ++after;
+        std::string rest;
+        if (out.compare(after, 1, "\n") == 0) {
+            rest = "<p>" + out.substr(after + 1);
+        } else if (out.compare(after, 4, "</p>") == 0) {
+            size_t next = after + 4;
+            if (out.compare(next, 1, "\n") == 0)
+                ++next;
+            rest = out.substr(next);
+        } else {
+            return;
+        }
+
+        const QColor color = QColor::fromRgb(theme.dark ? kind->dark : kind->light);
+        std::string rebuilt = quoteOpenTag(color, "alertbody");
+        rebuilt += "<p style=\"color: ";
+        rebuilt += colorName(color);
+        rebuilt += "; margin-bottom: 0;\"><b>";
+        rebuilt += kind->title;
+        rebuilt += "</b></p>\n";
+        // Keep the body snug under its title.
+        if (rest.compare(0, 3, "<p>") == 0)
+            rest.replace(0, 3, "<p style=\"margin-top: 4px;\">");
+        rebuilt += rest;
+        out.replace(frame.openPos, std::string::npos, rebuilt);
+    }
 
     void finishHeading()
     {
@@ -440,6 +523,16 @@ int enterSpan(MD_SPANTYPE type, void *detail, void *userdata)
     case MD_SPAN_CODE: r.text("<code>"); break;
     case MD_SPAN_DEL: r.text("<s>"); break;
     case MD_SPAN_U: r.text("<u>"); break;
+    case MD_SPAN_WIKILINK: {
+        // [[Target]] / [[Target#Heading|label]]: resolved when clicked,
+        // since the target may live anywhere under the note's folder.
+        const auto *d = static_cast<MD_SPAN_WIKILINK_DETAIL *>(detail);
+        r.text("<a href=\"wikilink:");
+        appendEscaped(r.out, attributeText(d->target));
+        r.text("\">");
+        ++r.linkDepth;
+        break;
+    }
     default: break;
     }
     return 0;
@@ -466,6 +559,10 @@ int leaveSpan(MD_SPANTYPE type, void *, void *userdata)
     case MD_SPAN_CODE: r.text("</code>"); break;
     case MD_SPAN_DEL: r.text("</s>"); break;
     case MD_SPAN_U: r.text("</u>"); break;
+    case MD_SPAN_WIKILINK:
+        r.text("</a>");
+        --r.linkDepth;
+        break;
     default: break;
     }
     return 0;
@@ -585,6 +682,7 @@ QString MarkdownRenderer::styleSheet(const RenderTheme &theme)
                "pre.code { font-family: '%2'; margin: 0; }"
                "p, li { line-height: 140%; }"
                "td.quotebody { padding-left: 14px; color: %4; }"
+               "td.alertbody { padding-left: 14px; }"
                ".remoteimg { color: %4; }"
                "pre.frontmatter { font-family: '%2'; color: %4; margin: 0; }"
                "h1, h2, h3, h4, h5, h6 { margin-top: 18px; }")
@@ -646,7 +744,7 @@ RenderResult MarkdownRenderer::render(const QByteArray &source, const RenderThem
 
     MD_PARSER parser = {};
     parser.abi_version = 0;
-    parser.flags = MD_DIALECT_GITHUB;
+    parser.flags = MD_DIALECT_GITHUB | MD_FLAG_WIKILINKS;
     parser.enter_block = enterBlock;
     parser.leave_block = leaveBlock;
     parser.enter_span = enterSpan;

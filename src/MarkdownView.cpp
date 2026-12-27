@@ -1,14 +1,22 @@
 #include "MarkdownView.h"
 
 #include <QAccessibleWidget>
+#include <QClipboard>
+#include <QContextMenuEvent>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
+#include <QMenu>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QScrollBar>
+#include <QSvgRenderer>
+#include <QTextBlock>
 #include <QTextDocument>
 #include <QTextFrame>
 #include <QTextFrameFormat>
+#include <QTextTable>
 #include <QWheelEvent>
 
 namespace {
@@ -203,6 +211,12 @@ QVariant MarkdownView::loadResource(int type, const QUrl &name)
     if (path.isEmpty() || !QFileInfo(path).isFile())
         return {};
 
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("svg") || suffix == QLatin1String("svgz")) {
+        const QImage svg = renderSvg(path);
+        return svg.isNull() ? QVariant() : QVariant(svg);
+    }
+
     QImageReader reader(path);
     reader.setAutoTransform(true);
     QImage image = reader.read();
@@ -218,6 +232,88 @@ QVariant MarkdownView::loadResource(int type, const QUrl &name)
         image = image.scaled(image.size() * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     image.setDevicePixelRatio(dpr);
     return image;
+}
+
+// SVGs are rendered at their final on-screen size (fitted to the column,
+// at device resolution), so they stay sharp rather than being scaled from
+// a bitmap.
+QImage MarkdownView::renderSvg(const QString &path) const
+{
+    QSvgRenderer renderer(path);
+    if (!renderer.isValid())
+        return {};
+    QSizeF size = renderer.defaultSize();
+    if (size.isEmpty())
+        size = renderer.viewBoxF().size();
+    if (size.isEmpty())
+        return {};
+    const qreal column = columnWidthPx();
+    if (size.width() > column)
+        size *= column / size.width();
+    const qreal dpr = devicePixelRatioF();
+    QImage image((size * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
+    if (image.isNull())
+        return {};
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    renderer.render(&painter);
+    painter.end();
+    image.setDevicePixelRatio(dpr);
+    return image;
+}
+
+void MarkdownView::contextMenuEvent(QContextMenuEvent *event)
+{
+    QMenu *menu = createStandardContextMenu(event->pos());
+    const QTextCursor at = cursorForPosition(event->pos());
+    QList<QAction *> extras;
+
+    // Inside a code block (a <pre> in the one-cell table that frames it).
+    if (QTextTable *table = at.currentTable()) {
+        const QTextTableCell cell = table->cellAt(at);
+        if (cell.isValid()
+            && cell.firstCursorPosition().block().blockFormat().nonBreakableLines()) {
+            auto *copyCode = new QAction(tr("Copy &Code"), menu);
+            connect(copyCode, &QAction::triggered, this, [cell] {
+                QTextCursor range = cell.firstCursorPosition();
+                range.setPosition(cell.lastCursorPosition().position(), QTextCursor::KeepAnchor);
+                QString code = range.selectedText();
+                code.replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+                code.replace(QChar::LineSeparator, QLatin1Char('\n'));
+                code.replace(QChar::Nbsp, QLatin1Char(' '));
+                QGuiApplication::clipboard()->setText(code);
+            });
+            extras << copyCode;
+        }
+    }
+
+    // On a heading: its anchor is the named anchor the renderer put in it.
+    const QTextBlock block = at.block();
+    if (block.blockFormat().headingLevel() > 0) {
+        QString anchor;
+        for (auto it = block.begin(); !it.atEnd() && anchor.isEmpty(); ++it) {
+            const QStringList names = it.fragment().charFormat().anchorNames();
+            if (!names.isEmpty())
+                anchor = names.first();
+        }
+        if (!anchor.isEmpty()) {
+            auto *copyLink = new QAction(tr("Copy &Link to Heading"), menu);
+            const QString link = m_fileName + QLatin1Char('#') + anchor;
+            copyLink->setToolTip(link);
+            connect(copyLink, &QAction::triggered, this, [link] {
+                QGuiApplication::clipboard()->setText(link);
+            });
+            extras << copyLink;
+        }
+    }
+
+    if (!extras.isEmpty()) {
+        QAction *first = menu->actions().value(0);
+        menu->insertActions(first, extras);
+        menu->insertSeparator(first);
+    }
+    menu->exec(event->globalPos());
+    delete menu;
 }
 
 void MarkdownView::resizeEvent(QResizeEvent *event)

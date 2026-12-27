@@ -95,6 +95,7 @@ private:
     void scrollToY(int y);
     void pushHistory();
     void linkActivated(const QUrl &url);
+    void openWikilink(const QString &target, const QString &heading);
     void reloadFromWatcher();
     void applyFont();
 

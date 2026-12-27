@@ -42,6 +42,14 @@ yamr's contract with you:
 - Syntax highlighting in fenced code blocks for 300+ languages, in GitHub's
   light and dark colors (KSyntaxHighlighting, loaded only when a document
   has tagged code)
+- GitHub alerts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`,
+  `[!CAUTION]`) as colored callouts
+- Local images including SVG, rendered sharp at the column width
+- Wikilinks: `[[Note]]`, `[[Note#Heading]]`, `[[Note|label]]`, found by
+  name beside the file or anywhere in an Obsidian vault (the nearest folder
+  above holding `.obsidian`)
+- Right-click a code block to Copy Code, or a heading to Copy Link to
+  Heading (`file.md#anchor`)
 - Live reload that keeps your place: anchored to the heading you're
   reading, so edits above you don't throw you around
 - A centered reading column that grows with the window; text size from
@@ -65,7 +73,7 @@ yamr's contract with you:
 - Files are read into memory and closed, so yamr never locks a file your
   editor wants to rewrite
 
-Not (yet) supported: math, Mermaid diagrams, SVG images.
+Not (yet) supported: math, Mermaid diagrams, footnotes.
 
 ## Stack
 
@@ -79,7 +87,7 @@ Not (yet) supported: math, Mermaid diagrams, SVG images.
 
 ## Building
 
-Requires Qt 6.10 or newer (Widgets, PrintSupport, Network), a C++17
+Requires Qt 6.10 or newer (Widgets, PrintSupport, Network, Svg), a C++17
 compiler, and KSyntaxHighlighting 6.x. Configure with
 `-DYAMR_SYNTAX_HIGHLIGHTING=OFF` to build without it (code blocks then
 render uncolored, and Qt 6.8 is enough).
@@ -93,7 +101,7 @@ tarballs into a prefix; it needs perl.
 ```sh
 pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
           mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-qt6-base \
-          mingw-w64-ucrt-x86_64-qt6-tools \
+          mingw-w64-ucrt-x86_64-qt6-tools mingw-w64-ucrt-x86_64-qt6-svg \
           mingw-w64-ucrt-x86_64-syntax-highlighting
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build

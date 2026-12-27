@@ -14,7 +14,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # 6.8: QStyleHints::setColorScheme.
-find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets PrintSupport Network)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets PrintSupport Network Svg)
 
 qt_standard_project_setup()
 
@@ -104,6 +104,7 @@ target_link_libraries(yamr PRIVATE
     Qt6::Widgets
     Qt6::PrintSupport
     Qt6::Network
+    Qt6::Svg
 )
 
 set_target_properties(yamr PROPERTIES
