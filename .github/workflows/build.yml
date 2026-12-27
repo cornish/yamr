@@ -50,6 +50,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-qt6-base
             mingw-w64-ucrt-x86_64-qt6-tools
+            mingw-w64-ucrt-x86_64-syntax-highlighting
       - name: Build
         shell: msys2 {0}
         run: |
@@ -94,13 +95,24 @@ jobs:
             pip install aqtinstall
             aqt install-qt linux desktop $QT_VERSION linux_gcc_64 --outputdir ~/Qt
           fi
+      - uses: actions/cache@v4
+        with:
+          path: ~/kf6
+          key: kf6-linux-${{ hashFiles('scripts/build-kf6-deps.sh') }}-qt${{ env.QT_VERSION }}
+      - name: Build KSyntaxHighlighting
+        run: |
+          if [ ! -d ~/kf6/lib/cmake/KF6SyntaxHighlighting ]; then
+            QT_PREFIX=$HOME/Qt/$QT_VERSION/gcc_64 ./scripts/build-kf6-deps.sh ~/kf6 -G Ninja
+          fi
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_PREFIX_PATH=$HOME/Qt/$QT_VERSION/gcc_64
+                "-DCMAKE_PREFIX_PATH=$HOME/Qt/$QT_VERSION/gcc_64;$HOME/kf6"
           cmake --build build
       - name: Package (AppImage)
-        run: QMAKE=$HOME/Qt/$QT_VERSION/gcc_64/bin/qmake ./scripts/package-linux.sh
+        run: |
+          export LD_LIBRARY_PATH=$HOME/kf6/lib
+          QMAKE=$HOME/Qt/$QT_VERSION/gcc_64/bin/qmake ./scripts/package-linux.sh
       - uses: actions/upload-artifact@v4
         with:
           name: linux
@@ -125,10 +137,20 @@ jobs:
             pip install aqtinstall
             aqt install-qt mac desktop $QT_VERSION clang_64 --outputdir ~/Qt
           fi
+      - uses: actions/cache@v4
+        with:
+          path: ~/kf6
+          key: kf6-macos-${{ hashFiles('scripts/build-kf6-deps.sh') }}-qt${{ env.QT_VERSION }}
+      - name: Build KSyntaxHighlighting (universal)
+        run: |
+          if [ ! -d ~/kf6/lib/cmake/KF6SyntaxHighlighting ]; then
+            QT_PREFIX=$HOME/Qt/$QT_VERSION/macos ./scripts/build-kf6-deps.sh ~/kf6 \
+                -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          fi
       - name: Build (universal arm64 + x86_64)
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_PREFIX_PATH=$HOME/Qt/$QT_VERSION/macos \
+                "-DCMAKE_PREFIX_PATH=$HOME/Qt/$QT_VERSION/macos;$HOME/kf6" \
                 -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
                 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
           cmake --build build --parallel

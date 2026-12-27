@@ -1,4 +1,5 @@
 #include "MarkdownRenderer.h"
+#include "CodeHighlighter.h"
 
 #include <QApplication>
 #include <QFontDatabase>
@@ -139,6 +140,11 @@ struct Renderer
     QHash<QString, int> slugCounts;
 
     // Image capture: alt text arrives as text callbacks between enter/leave.
+    // Code block capture: highlighted as a whole when the block closes.
+    bool inCodeBlock = false;
+    std::string codeText;
+    std::string codeLanguage;
+
     int imageDepth = 0;
     std::string imageSrc;
     std::string imageTitle;
@@ -164,6 +170,10 @@ struct Renderer
 
     void addPlainText(const char *s, size_t n)
     {
+        if (inCodeBlock) {
+            codeText.append(s, n);
+            return;
+        }
         if (imageDepth > 0) {
             imageAlt.append(s, n);
             return;
@@ -173,15 +183,33 @@ struct Renderer
         appendEscaped(out, s, n);
     }
 
-    void openCodeBlock()
+    void openCodeBlock(const MD_BLOCK_CODE_DETAIL *detail)
     {
         out += "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"12\" border=\"0\" "
                "style=\"margin-top: 4px; margin-bottom: 12px;\" bgcolor=\"";
         out += colorName(theme.codeBackground);
         out += "\"><tr><td><pre class=\"code\">";
+        inCodeBlock = true;
+        codeText.clear();
+        codeLanguage = attributeText(detail->lang);
     }
 
-    void closeCodeBlock() { out += "</pre></td></tr></table>\n"; }
+    void closeCodeBlock()
+    {
+        inCodeBlock = false;
+        // md4c ends every code line with '\n'; highlight without the last.
+        if (!codeText.empty() && codeText.back() == '\n')
+            codeText.pop_back();
+        const QString highlighted = codeLanguage.empty()
+            ? QString()
+            : CodeHighlighter::toHtml(QString::fromStdString(codeText),
+                                      QString::fromStdString(codeLanguage), theme.dark);
+        if (highlighted.isNull())
+            appendEscaped(out, codeText);
+        else
+            out += highlighted.toStdString();
+        out += "</pre></td></tr></table>\n";
+    }
 
     void openQuote()
     {
@@ -307,7 +335,7 @@ int enterBlock(MD_BLOCKTYPE type, void *detail, void *userdata)
         r.headingInsertPos = r.out.size();
         break;
     }
-    case MD_BLOCK_CODE: r.openCodeBlock(); break;
+    case MD_BLOCK_CODE: r.openCodeBlock(static_cast<MD_BLOCK_CODE_DETAIL *>(detail)); break;
     case MD_BLOCK_HTML: break; // raw HTML passes through via text callbacks
     case MD_BLOCK_P:
         r.text("<p");

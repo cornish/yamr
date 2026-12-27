@@ -39,6 +39,9 @@ yamr's contract with you:
 - GitHub-flavored Markdown via [md4c](https://github.com/mity/md4c): tables
   (with alignment), task lists, strikethrough, autolinks, fenced code, raw
   HTML, YAML front matter (shown as a muted block)
+- Syntax highlighting in fenced code blocks for 300+ languages, in GitHub's
+  light and dark colors (KSyntaxHighlighting, loaded only when a document
+  has tagged code)
 - Live reload that keeps your place: anchored to the heading you're
   reading, so edits above you don't throw you around
 - A centered reading column that grows with the window; text size from
@@ -62,8 +65,7 @@ yamr's contract with you:
 - Files are read into memory and closed, so yamr never locks a file your
   editor wants to rewrite
 
-Not (yet) supported: syntax highlighting in code blocks, math, Mermaid
-diagrams, SVG images.
+Not (yet) supported: math, Mermaid diagrams, SVG images.
 
 ## Stack
 
@@ -71,19 +73,28 @@ diagrams, SVG images.
 - [md4c](https://github.com/mity/md4c) 0.5.2 (MIT), vendored in
   `third_party/md4c`, parses; `src/MarkdownRenderer.cpp` writes HTML shaped
   for Qt's rich-text engine
+- [KSyntaxHighlighting](https://invent.kde.org/frameworks/syntax-highlighting)
+  (LGPL, KDE Frameworks 6) highlights code blocks
 - CMake + Ninja
 
 ## Building
 
-Requires Qt 6.8 or newer (Widgets, PrintSupport, Network) and a C++17
-compiler.
+Requires Qt 6.10 or newer (Widgets, PrintSupport, Network), a C++17
+compiler, and KSyntaxHighlighting 6.x. Configure with
+`-DYAMR_SYNTAX_HIGHLIGHTING=OFF` to build without it (code blocks then
+render uncolored, and Qt 6.8 is enough).
+
+Where KSyntaxHighlighting isn't packaged, `scripts/build-kf6-deps.sh`
+builds it (and KDE's extra-cmake-modules) from checksum-pinned release
+tarballs into a prefix; it needs perl.
 
 ### Windows (MSYS2 / UCRT64)
 
 ```sh
 pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
           mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-qt6-base \
-          mingw-w64-ucrt-x86_64-qt6-tools
+          mingw-w64-ucrt-x86_64-qt6-tools \
+          mingw-w64-ucrt-x86_64-syntax-highlighting
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
@@ -99,8 +110,9 @@ Most distros' packaged Qt is older than 6.8, so install Qt with
 ```sh
 pip install aqtinstall
 aqt install-qt linux desktop 6.11.3 linux_gcc_64 --outputdir ~/Qt
+QT_PREFIX=~/Qt/6.11.3/gcc_64 ./scripts/build-kf6-deps.sh ~/kf6 -G Ninja
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_PREFIX_PATH=~/Qt/6.11.3/gcc_64
+      "-DCMAKE_PREFIX_PATH=$HOME/Qt/6.11.3/gcc_64;$HOME/kf6"
 cmake --build build
 ```
 
@@ -108,7 +120,8 @@ cmake --build build
 
 ```sh
 brew install qt ninja
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+QT_PREFIX=$(brew --prefix qt) ./scripts/build-kf6-deps.sh ~/kf6 -G Ninja
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/kf6
 cmake --build build
 ```
 

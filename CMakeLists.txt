@@ -38,7 +38,18 @@ qt_add_executable(yamr
     src/MarkdownView.cpp
     src/MarkdownRenderer.h
     src/MarkdownRenderer.cpp
+    src/CodeHighlighter.h
+    src/CodeHighlighter.cpp
 )
+
+# Code block highlighting via KDE's KSyntaxHighlighting (LGPL; needs Qt
+# 6.10+). Turn off for a minimal build: code blocks then render uncolored.
+option(YAMR_SYNTAX_HIGHLIGHTING "Highlight code blocks with KSyntaxHighlighting" ON)
+if(YAMR_SYNTAX_HIGHLIGHTING)
+    find_package(KF6SyntaxHighlighting REQUIRED)
+    target_link_libraries(yamr PRIVATE KF6::SyntaxHighlighting)
+    target_compile_definitions(yamr PRIVATE YAMR_HAVE_KSYNTAXHIGHLIGHTING)
+endif()
 
 target_compile_definitions(yamr PRIVATE YAMR_VERSION="${PROJECT_VERSION}")
 
