@@ -39,29 +39,36 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: msys2/setup-msys2@v2
-        id: msys2
+      # MSVC + Qt's official build, the same setup as yapr (which moved off
+      # MSYS2/MinGW because MinGW's QtPdf crashes on JPEG 2000 images).
+      - uses: actions/setup-python@v5
         with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-cmake
-            mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-qt6-base
-            mingw-w64-ucrt-x86_64-qt6-tools
-            mingw-w64-ucrt-x86_64-qt6-svg
-            mingw-w64-ucrt-x86_64-syntax-highlighting
-      - name: Build
-        shell: msys2 {0}
+          python-version: '3.12'
+      - name: Install cmake and ninja
+        run: pip install cmake ninja
+      - name: Fetch Qt (official MSVC build)
+        id: qt
+        run: python scripts/fetch-qt-windows.py $env:QT_VERSION msvc2022_64 "${{ runner.temp }}/Qt"
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/cache@v4
+        with:
+          path: ~/kf6
+          key: kf6-windows-${{ hashFiles('scripts/build-kf6-deps.py') }}-qt${{ env.QT_VERSION }}
+      - name: Build KSyntaxHighlighting
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          if (-not (Test-Path ~/kf6/lib/cmake/KF6SyntaxHighlighting)) {
+            python scripts/build-kf6-deps.py --qt "${{ steps.qt.outputs.prefix }}" "$HOME/kf6" -G Ninja
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=${{ steps.qt.outputs.prefix }};$HOME/kf6"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build build
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Package (portable zip + installer)
-        shell: pwsh
-        run: ./scripts/package-windows.ps1 -Msys2Root "${{ steps.msys2.outputs.msys2-location }}"
+        run: ./scripts/package-windows.ps1 -QtDir "${{ steps.qt.outputs.prefix }}" -Kf6Dir "$HOME/kf6"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -99,11 +106,11 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/kf6
-          key: kf6-linux-${{ hashFiles('scripts/build-kf6-deps.sh') }}-qt${{ env.QT_VERSION }}
+          key: kf6-linux-${{ hashFiles('scripts/build-kf6-deps.py') }}-qt${{ env.QT_VERSION }}
       - name: Build KSyntaxHighlighting
         run: |
           if [ ! -d ~/kf6/lib/cmake/KF6SyntaxHighlighting ]; then
-            QT_PREFIX=$HOME/Qt/$QT_VERSION/gcc_64 ./scripts/build-kf6-deps.sh ~/kf6 -G Ninja
+            python scripts/build-kf6-deps.py --qt $HOME/Qt/$QT_VERSION/gcc_64 ~/kf6 -G Ninja
           fi
       - name: Build
         run: |
@@ -141,11 +148,11 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/kf6
-          key: kf6-macos-${{ hashFiles('scripts/build-kf6-deps.sh') }}-qt${{ env.QT_VERSION }}
+          key: kf6-macos-${{ hashFiles('scripts/build-kf6-deps.py') }}-qt${{ env.QT_VERSION }}
       - name: Build KSyntaxHighlighting (universal)
         run: |
           if [ ! -d ~/kf6/lib/cmake/KF6SyntaxHighlighting ]; then
-            QT_PREFIX=$HOME/Qt/$QT_VERSION/macos ./scripts/build-kf6-deps.sh ~/kf6 \
+            python scripts/build-kf6-deps.py --qt $HOME/Qt/$QT_VERSION/macos ~/kf6 \
                 -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
           fi
       - name: Build (universal arm64 + x86_64)

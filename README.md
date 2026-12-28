@@ -105,23 +105,29 @@ compiler, and KSyntaxHighlighting 6.x. Configure with
 `-DYAMR_SYNTAX_HIGHLIGHTING=OFF` to build without it (code blocks then
 render uncolored, and Qt 6.8 is enough).
 
-Where KSyntaxHighlighting isn't packaged, `scripts/build-kf6-deps.sh`
-builds it (and KDE's extra-cmake-modules) from checksum-pinned release
-tarballs into a prefix; it needs perl.
+`scripts/build-kf6-deps.py` builds KSyntaxHighlighting (and KDE's
+extra-cmake-modules) from checksum-pinned release tarballs into a prefix,
+the same way on every platform; it needs Python 3 and perl.
 
-### Windows (MSYS2 / UCRT64)
+### Windows (MSVC)
 
-```sh
-pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
-          mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-qt6-base \
-          mingw-w64-ucrt-x86_64-qt6-tools mingw-w64-ucrt-x86_64-qt6-svg \
-          mingw-w64-ucrt-x86_64-syntax-highlighting
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+Use MSVC with Qt's official MSVC build, the same setup as yapr. Needs
+Visual Studio 2022 or newer (Build Tools are enough), Python, perl (Git
+for Windows' `usr\bin` has one; so does Strawberry Perl) and 7-Zip.
+aqtinstall can't read Qt 6.11+'s Windows repository, so
+`scripts/fetch-qt-windows.py` downloads Qt directly. From a "x64 Native
+Tools" prompt:
+
+```bat
+pip install cmake ninja
+python scripts\fetch-qt-windows.py 6.11.3 msvc2022_64 C:\Qt
+python scripts\build-kf6-deps.py --qt C:\Qt\qt C:\kf6 -G Ninja
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=C:\Qt\qt;C:\kf6"
 cmake --build build
 ```
 
-`build\yamr.exe` needs `C:\msys64\ucrt64\bin` on PATH to find its DLLs;
-the packaged `dist\yamr\yamr.exe` (below) is self-contained.
+`build\yamr.exe` needs `C:\Qt\qt\bin` and `C:\kf6\bin` on PATH to find
+its DLLs; the packaged `dist\yamr\yamr.exe` (below) is self-contained.
 
 ### Linux
 
@@ -131,7 +137,7 @@ Most distros' packaged Qt is older than 6.8, so install Qt with
 ```sh
 pip install aqtinstall
 aqt install-qt linux desktop 6.11.3 linux_gcc_64 --outputdir ~/Qt
-QT_PREFIX=~/Qt/6.11.3/gcc_64 ./scripts/build-kf6-deps.sh ~/kf6 -G Ninja
+python3 scripts/build-kf6-deps.py --qt ~/Qt/6.11.3/gcc_64 ~/kf6 -G Ninja
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       "-DCMAKE_PREFIX_PATH=$HOME/Qt/6.11.3/gcc_64;$HOME/kf6"
 cmake --build build
@@ -141,7 +147,7 @@ cmake --build build
 
 ```sh
 brew install qt ninja
-QT_PREFIX=$(brew --prefix qt) ./scripts/build-kf6-deps.sh ~/kf6 -G Ninja
+python3 scripts/build-kf6-deps.py --qt $(brew --prefix qt) ~/kf6 -G Ninja
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$HOME/kf6
 cmake --build build
 ```
@@ -176,7 +182,7 @@ cmake --build build
 Each script packages an existing Release build from `build/` into `dist/`:
 
 ```sh
-./scripts/package-windows.ps1   # portable zip, plus setup.exe if Inno Setup 6 is installed
+./scripts/package-windows.ps1 -QtDir C:\Qt\qt -Kf6Dir C:\kf6   # portable zip, plus setup.exe if Inno Setup 6 is installed
 ./scripts/package-linux.sh      # AppImage (set QMAKE to your Qt's qmake)
 ./scripts/package-macos.sh      # dmg (set MACDEPLOYQT to your Qt's macdeployqt)
 ```
