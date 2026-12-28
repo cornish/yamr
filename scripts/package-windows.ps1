@@ -43,9 +43,12 @@ if ($kf6Dll -and (Test-Path $kf6Dll)) {
 
 # Qt DLLs and plugins. windeployqt writes warnings to stderr, which
 # PowerShell 5.1 treats as fatal under 'Stop', so judge by exit code.
+# The --no-system-* flags keep out the Windows SDK's DirectX shader
+# compilers (d3dcompiler, dxcompiler + dxil, ~15 MB), which windeployqt
+# copies whenever the SDK has them; a Widgets app never uses them.
 $ErrorActionPreference = 'Continue'
 & $windeployqt --release --no-translations --no-compiler-runtime `
-    --no-system-d3d-compiler --no-opengl-sw (Join-Path $appDir 'yamr.exe') 2>&1 | ForEach-Object { "$_" }
+    --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw (Join-Path $appDir 'yamr.exe') 2>&1 | ForEach-Object { "$_" }
 $ErrorActionPreference = 'Stop'
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed (exit $LASTEXITCODE)" }
 
