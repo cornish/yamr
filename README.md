@@ -69,7 +69,12 @@ yamr's contract with you:
   shows the target bottom-left
 - Back/forward through in-document jumps (Alt+Left/Right or mouse side
   buttons)
-- View Source (Ctrl+U) to see the raw Markdown, at the same heading
+- View Source (Ctrl+U) to see the raw Markdown, syntax-colored, at the
+  same heading
+- Edit (Ctrl+E or the pencil button) opens the file in your editor at the
+  line you're reading. Pick the editor in Preferences: VS Code, Sublime
+  Text, Notepad++ and others are presets, or give any command using
+  `{file}` and `{line}`; left empty, the system's default app is used
 - Find (Ctrl+F) with all matches highlighted, match count, F3/Shift+F3
 - Dark mode (toolbar toggle or Ctrl+Shift+D; System/Light/Dark under
   ☰ → View → Theme); code blocks and tables are tinted from the theme
@@ -77,7 +82,7 @@ yamr's contract with you:
   light colors
 - Tabs with drag-and-drop, Ctrl+Tab cycling, recent files, Reopen Closed
   Tab (Ctrl+Shift+T), tab context menu (copy path, open containing folder,
-  open in default editor, close others / to the right)
+  edit, close others / to the right)
 - Files are read into memory and closed, so yamr never locks a file your
   editor wants to rewrite
 
@@ -156,6 +161,7 @@ cmake --build build
 | F5 | Reload |
 | F9 | Toggle sidebar (outline / files) |
 | Ctrl+U | View source |
+| Ctrl+E | Edit in your editor |
 | F11 / Esc | Full screen / exit full screen |
 | Ctrl+, | Preferences |
 | Ctrl+C / Ctrl+A | Copy selection / select all |

@@ -48,6 +48,11 @@ public:
     void resetZoom();
     int zoomPercent() const;
 
+    // The 1-based line in the file the reader is looking at, for opening
+    // an editor there: exact in the source view; in the rendered view, the
+    // line of the heading being read (or 1 above the first heading).
+    int currentSourceLine() const;
+
     // Raw source view (Ctrl+U).
     bool isRawMode() const { return m_rawMode; }
     void setRawMode(bool raw);
@@ -128,6 +133,7 @@ private:
     int m_currentHeading = -1;
 
     bool m_rawMode = false;
+    QObject *m_sourceHighlighter = nullptr; // colors View Source; owned by the document
     qreal m_baseFontSize = 11.0;
     int m_zoomSteps = 0;
 

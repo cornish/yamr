@@ -495,9 +495,7 @@ void FilesPanel::showContextMenu(const QPoint &pos)
     QMenu menu(this);
     if (!folder) {
         menu.addAction(tr("&Open"), this, [this, path] { emit fileActivated(path); });
-        menu.addAction(tr("Open in &Default Editor"), this, [path] {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(path));
-        });
+        menu.addAction(tr("&Edit"), this, [this, path] { emit editRequested(path); });
         menu.addSeparator();
     }
     menu.addAction(tr("Copy &Path"), this, [path] {

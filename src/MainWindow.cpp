@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "DocumentTab.h"
+#include "ExternalEditor.h"
 #include "FilesPanel.h"
 #include "MarkdownRenderer.h"
 #include "MarkdownView.h"
@@ -8,6 +9,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QComboBox>
 #include <QCloseEvent>
 #include <QCryptographicHash>
 #include <QDesktopServices>
@@ -35,6 +37,7 @@
 #include <QPrintDialog>
 #include <QPrinter>
 #include <QProcess>
+#include <QPushButton>
 #include <QSettings>
 #include <QShortcut>
 #include <QStackedWidget>
@@ -90,7 +93,7 @@ bool paletteIsDark()
 class GlyphIconEngine : public QIconEngine
 {
 public:
-    enum Glyph { Menu, Contrast, ZoomIn, ZoomOut, Search, Plus, Print, Code };
+    enum Glyph { Menu, Contrast, ZoomIn, ZoomOut, Search, Plus, Print, Code, Pencil };
     explicit GlyphIconEngine(Glyph glyph) : m_glyph(glyph) {}
 
     void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State) override
@@ -147,6 +150,10 @@ public:
             painter->drawRect(QRectF(4.5, 1.5, 7, 4));
             painter->drawRoundedRect(QRectF(1.5, 5.5, 13, 6), 1, 1);
             painter->drawRect(QRectF(4.5, 9.5, 7, 5));
+            break;
+        case Pencil: // edit
+            painter->drawPolygon(QPolygonF({{11, 2.5}, {13.5, 5}, {5.5, 13}, {2.5, 13.5}, {3, 10.5}}));
+            painter->drawLine(QPointF(9.5, 4), QPointF(12, 6.5));
             break;
         case Code: // "</>": view source
             painter->drawPolyline(QPolygonF({{5, 4}, {1.5, 8}, {5, 12}}));
@@ -314,6 +321,9 @@ void MainWindow::createSidebar()
             openFolder(QFileInfo(tab->filePath()).absolutePath());
     });
     connect(m_filesPanel, &FilesPanel::closeRequested, this, [this] { openFolder(QString()); });
+    connect(m_filesPanel, &FilesPanel::editRequested, this, [this](const QString &path) {
+        editFile(path, 1);
+    });
 
     m_sidebarTabs = new QTabWidget(this);
     m_sidebarTabs->setDocumentMode(true);
@@ -362,6 +372,10 @@ void MainWindow::createActions()
                         [this] { openFileDialog(); }, themeIcon(QIcon::ThemeIcon::FolderOpen));
     m_openFolderAction = make(tr("Open &Folder..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O),
                               [this] { openFolderDialog(); });
+    m_editAction = make(tr("&Edit"), QKeySequence(Qt::CTRL | Qt::Key_E), [this] {
+        if (auto *tab = currentTab())
+            editFile(tab->filePath(), tab->currentSourceLine());
+    }, glyphIcon(GlyphIconEngine::Pencil));
     m_printAction = make(tr("&Print..."), QKeySequence::Print,
                          [this] { printDocument(); }, themeIcon(QIcon::ThemeIcon::DocumentPrint));
     m_exportPdfAction = make(tr("&Export as PDF..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E),
@@ -439,6 +453,7 @@ void MainWindow::createMenu()
     m_recentMenu = m_mainMenu->addMenu(tr("Open &Recent"));
     m_recentMenu->setToolTipsVisible(true);
     connect(m_recentMenu, &QMenu::aboutToShow, this, &MainWindow::rebuildRecentMenu);
+    m_mainMenu->addAction(m_editAction);
     m_mainMenu->addAction(m_printAction);
     m_mainMenu->addAction(m_exportPdfAction);
     m_mainMenu->addAction(m_closeTabAction);
@@ -599,6 +614,7 @@ void MainWindow::createToolbar()
     };
 
     add(m_openAction);
+    add(m_editAction);
     add(m_printAction);
     m_toolbar->addSeparator();
     add(m_backAction);
@@ -641,6 +657,7 @@ void MainWindow::createToolbar()
     m_toolbar->addWidget(spacer);
     add(m_rawAction);
     add(m_themeToggleAction);
+    syncEditAction();
 }
 
 // ---------------------------------------------------------------------------
@@ -841,7 +858,7 @@ void MainWindow::currentTabChanged(int index)
     const bool hasDoc = (tab != nullptr);
 
     m_stack->setCurrentWidget(hasDoc ? static_cast<QWidget *>(tab) : m_emptyPage);
-    for (QAction *action : {m_printAction, m_exportPdfAction, m_closeTabAction, m_copyAction,
+    for (QAction *action : {m_editAction, m_printAction, m_exportPdfAction, m_closeTabAction, m_copyAction,
                             m_selectAllAction, m_findAction, m_findNextAction, m_findPrevAction,
                             m_zoomInAction, m_zoomOutAction, m_resetZoomAction, m_rawAction,
                             m_reloadAction}) {
@@ -1074,9 +1091,8 @@ void MainWindow::showTabContextMenu(const QPoint &pos)
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
 #endif
     });
-    menu.addAction(tr("Open in &Default Editor"), this, [path] {
-        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
-    });
+    menu.addAction(m_editAction->icon(), tr("&Edit in %1").arg(ExternalEditor::displayName()),
+                   this, [this, tab] { editFile(tab->filePath(), tab->currentSourceLine()); });
     menu.addSeparator();
     menu.addAction(tr("&Close"), this, [this, tab] {
         closeTab(indexOfTab(tab));
@@ -1123,6 +1139,61 @@ void MainWindow::showPreferences()
     size->setSuffix(tr(" pt"));
     size->setValue(textSize());
 
+    // Editor: a preset, or any command line using {file} and {line}.
+    const QList<ExternalEditor::Preset> presets = ExternalEditor::presets();
+    auto *editorPreset = new QComboBox(&dialog);
+    for (const ExternalEditor::Preset &preset : presets)
+        editorPreset->addItem(preset.name, preset.command);
+    editorPreset->addItem(tr("Custom command"));
+    const int customIndex = editorPreset->count() - 1;
+
+    auto *editorCommand = new QLineEdit(ExternalEditor::command(), &dialog);
+    editorCommand->setPlaceholderText(tr("Opens with the system's default app"));
+    auto *browse = new QPushButton(tr("&Browse..."), &dialog);
+    auto *editorRow = new QHBoxLayout;
+    editorRow->addWidget(editorCommand, 1);
+    editorRow->addWidget(browse);
+    auto *editorHint = new QLabel(
+        tr("{file} is the document, {line} the line you're reading. "
+           "Without {file}, the path is added at the end."), &dialog);
+    editorHint->setWordWrap(true);
+    editorHint->setEnabled(false);
+
+    const auto syncPreset = [=] {
+        const QString cmd = editorCommand->text().trimmed();
+        int match = customIndex;
+        for (int i = 0; i < presets.size(); ++i) {
+            if (presets[i].command == cmd)
+                match = i;
+        }
+        const QSignalBlocker blocker(editorPreset);
+        editorPreset->setCurrentIndex(match);
+    };
+    syncPreset();
+    connect(editorCommand, &QLineEdit::textEdited, &dialog, syncPreset);
+    connect(editorPreset, &QComboBox::activated, &dialog, [=](int index) {
+        if (index == customIndex) {
+            editorCommand->setFocus();
+            editorCommand->selectAll();
+            return;
+        }
+        editorCommand->setText(presets[index].command);
+    });
+    connect(browse, &QPushButton::clicked, &dialog, [=, &dialog] {
+#ifdef Q_OS_WIN
+        const QString filter = tr("Programs (*.exe *.cmd *.bat);;All files (*)");
+#else
+        const QString filter;
+#endif
+        const QString program = QFileDialog::getOpenFileName(&dialog, tr("Choose Editor"),
+                                                             QString(), filter);
+        if (program.isEmpty())
+            return;
+        editorCommand->setText(QStringLiteral("\"%1\" \"{file}\"")
+                                   .arg(QDir::toNativeSeparators(program)));
+        syncPreset();
+    });
+
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -1130,7 +1201,11 @@ void MainWindow::showPreferences()
 
     auto *form = new QFormLayout;
     form->addRow(tr("Default &text size:"), size);
+    form->addRow(tr("&Editor:"), editorPreset);
+    form->addRow(QString(), editorRow);
+    form->addRow(QString(), editorHint);
     auto *layout = new QVBoxLayout(&dialog);
+    dialog.setMinimumWidth(520);
     layout->addWidget(autoReload);
     layout->addLayout(form);
     layout->addStretch();
@@ -1142,10 +1217,26 @@ void MainWindow::showPreferences()
     QSettings settings;
     settings.setValue(kAutoReloadKey, autoReload->isChecked());
     settings.setValue(kTextSizeKey, size->value());
+    ExternalEditor::setCommand(editorCommand->text());
+    syncEditAction();
     for (int i = 0; i < tabCount(); ++i) {
         tabAt(i)->setAutoReload(autoReload->isChecked());
         tabAt(i)->setBaseFontSize(size->value());
     }
+}
+
+void MainWindow::editFile(const QString &path, int line)
+{
+    QString error;
+    if (!ExternalEditor::open(path, line, &error))
+        showToast(error, 5000);
+}
+
+void MainWindow::syncEditAction()
+{
+    m_editAction->setToolTip(tr("Edit in %1 (%2)")
+                                 .arg(ExternalEditor::displayName(),
+                                      m_editAction->shortcut().toString(QKeySequence::NativeText)));
 }
 
 void MainWindow::printDocument()

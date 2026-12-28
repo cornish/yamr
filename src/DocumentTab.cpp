@@ -1,4 +1,5 @@
 #include "DocumentTab.h"
+#include "CodeHighlighter.h"
 #include "MarkdownFiles.h"
 #include "MarkdownView.h"
 
@@ -103,10 +104,20 @@ void DocumentTab::renderContent()
         if (text.startsWith("\xEF\xBB\xBF"))
             text.remove(0, 3);
         doc->setDefaultStyleSheet(QString());
+        // Color the source as Markdown, in the current light/dark palette.
+        const bool dark = RenderTheme::forPalette().dark;
+        if (m_sourceHighlighter)
+            CodeHighlighter::setDark(m_sourceHighlighter, dark);
+        else
+            m_sourceHighlighter = CodeHighlighter::attachMarkdownSource(doc, dark);
         m_view->setPlainText(QString::fromUtf8(text));
         // Headings still drive the outline; parse once just to list them.
         m_headings = MarkdownRenderer::render(m_source, RenderTheme::forPalette()).headings;
     } else {
+        // The rendered page has its own colors; detach the source coloring
+        // before replacing the content, so it doesn't repaint the HTML.
+        delete m_sourceHighlighter;
+        m_sourceHighlighter = nullptr;
         const RenderTheme theme = RenderTheme::forPalette();
         const RenderResult result = MarkdownRenderer::render(m_source, theme);
         doc->setDefaultStyleSheet(MarkdownRenderer::styleSheet(theme));
@@ -479,6 +490,41 @@ void DocumentTab::setRawMode(bool raw)
     applyFont();
     renderContent();
     restorePlace(place);
+}
+
+int DocumentTab::currentSourceLine() const
+{
+    if (m_rawMode) {
+        // Plain text: one block per source line.
+        return m_view->cursorForPosition(QPoint(0, 4)).blockNumber() + 1;
+    }
+
+    // Find the current heading's line: the n-th ATX heading of the source,
+    // ignoring '#' lines inside fenced code. (Setext headings, "Title\n===",
+    // aren't counted by this scan; documents using them land on line 1.)
+    const int target = m_currentHeading;
+    if (target < 0)
+        return 1;
+    const QStringList lines = QString::fromUtf8(m_source).split(QLatin1Char('\n'));
+    static const QRegularExpression atx(QStringLiteral("^ {0,3}#{1,6}(\\s|$)"));
+    static const QRegularExpression fence(QStringLiteral("^ {0,3}(`{3,}|~{3,})"));
+    QString openFence;
+    int seen = -1;
+    for (int i = 0; i < lines.size(); ++i) {
+        const QString &line = lines[i];
+        const QRegularExpressionMatch f = fence.match(line);
+        if (f.hasMatch()) {
+            const QString marker = f.captured(1);
+            if (openFence.isEmpty())
+                openFence = marker.left(1).repeated(marker.size());
+            else if (marker.startsWith(openFence.left(1)) && marker.size() >= openFence.size())
+                openFence.clear();
+            continue;
+        }
+        if (openFence.isEmpty() && atx.match(line).hasMatch() && ++seen == target)
+            return i + 1;
+    }
+    return 1;
 }
 
 // ---------------------------------------------------------------------------

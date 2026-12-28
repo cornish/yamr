@@ -42,6 +42,7 @@ signals:
     void openFolderRequested();            // "Open Folder..."
     void openCurrentFileFolderRequested(); // "Open This File's Folder"
     void closeRequested();
+    void editRequested(const QString &path); // in the reader's editor
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

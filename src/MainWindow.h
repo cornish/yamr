@@ -71,6 +71,8 @@ private:
     void showTabContextMenu(const QPoint &pos);
     void showPreferences();
     void printDocument();
+    void editFile(const QString &path, int line);
+    void syncEditAction();
     void exportPdf();
     bool autoReloadEnabled() const;
     qreal textSize() const;
@@ -101,6 +103,7 @@ private:
 
     QAction *m_openAction = nullptr;
     QAction *m_openFolderAction = nullptr;
+    QAction *m_editAction = nullptr;
     QAction *m_printAction = nullptr;
     QAction *m_exportPdfAction = nullptr;
     QAction *m_closeTabAction = nullptr;

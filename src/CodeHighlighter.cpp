@@ -7,6 +7,7 @@
 #include <KSyntaxHighlighting/Format>
 #include <KSyntaxHighlighting/Repository>
 #include <KSyntaxHighlighting/State>
+#include <KSyntaxHighlighting/SyntaxHighlighter>
 #include <KSyntaxHighlighting/Theme>
 
 #include <QHash>
@@ -199,6 +200,25 @@ QString CodeHighlighter::toHtml(const QString &code, const QString &language, bo
     return writer.out;
 }
 
+QObject *CodeHighlighter::attachMarkdownSource(QTextDocument *document, bool dark)
+{
+    const Definition def = repository().definitionForName(QStringLiteral("Markdown"));
+    if (!def.isValid())
+        return nullptr;
+    auto *highlighter = new SyntaxHighlighter(document);
+    highlighter->setTheme(themeFor(dark));
+    highlighter->setDefinition(def);
+    return highlighter;
+}
+
+void CodeHighlighter::setDark(QObject *highlighter, bool dark)
+{
+    if (auto *h = qobject_cast<SyntaxHighlighter *>(highlighter)) {
+        h->setTheme(themeFor(dark));
+        h->rehighlight();
+    }
+}
+
 #else // !YAMR_HAVE_KSYNTAXHIGHLIGHTING
 
 bool CodeHighlighter::available()
@@ -209,6 +229,15 @@ bool CodeHighlighter::available()
 QString CodeHighlighter::toHtml(const QString &, const QString &, bool)
 {
     return QString();
+}
+
+QObject *CodeHighlighter::attachMarkdownSource(QTextDocument *, bool)
+{
+    return nullptr;
+}
+
+void CodeHighlighter::setDark(QObject *, bool)
+{
 }
 
 #endif
