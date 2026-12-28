@@ -3,11 +3,13 @@
 #include <QMainWindow>
 
 class DocumentTab;
+class FilesPanel;
 class QLabel;
 class QLineEdit;
 class QMenu;
 class QStackedWidget;
 class QTabBar;
+class QTabWidget;
 class QTimer;
 class QToolBar;
 class QTreeWidget;
@@ -23,6 +25,9 @@ public:
     // A non-empty fragment scrolls to that heading.
     void openFile(const QString &filePath, const QString &fragment = QString());
     void restoreSession();
+
+    // Shows a folder's Markdown files in the sidebar (empty path closes it).
+    void openFolder(const QString &path);
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -47,6 +52,7 @@ private:
     DocumentTab *currentTab() const;
 
     void openFileDialog();
+    void openFolderDialog();
     void closeTab(int index);
     void rememberReadingPosition(DocumentTab *tab);
     void currentTabChanged(int index);
@@ -89,9 +95,12 @@ private:
     QLabel *m_linkLabel = nullptr;
 
     QTreeWidget *m_outlineView = nullptr;
+    FilesPanel *m_filesPanel = nullptr;
+    QTabWidget *m_sidebarTabs = nullptr;
     QAction *m_sidebarAction = nullptr;
 
     QAction *m_openAction = nullptr;
+    QAction *m_openFolderAction = nullptr;
     QAction *m_printAction = nullptr;
     QAction *m_exportPdfAction = nullptr;
     QAction *m_closeTabAction = nullptr;

@@ -46,15 +46,23 @@ yamr's contract with you:
   `[!CAUTION]`) as colored callouts
 - Local images including SVG, rendered sharp at the column width
 - Wikilinks: `[[Note]]`, `[[Note#Heading]]`, `[[Note|label]]`, found by
-  name beside the file or anywhere in an Obsidian vault (the nearest folder
-  above holding `.obsidian`)
+  name beside the file, then anywhere in its Obsidian vault (the nearest
+  folder above holding `.obsidian`) or in the folder open in the Files
+  sidebar
 - Right-click a code block to Copy Code, or a heading to Copy Link to
   Heading (`file.md#anchor`)
 - Live reload that keeps your place: anchored to the heading you're
   reading, so edits above you don't throw you around
 - A centered reading column that grows with the window; text size from
   Preferences, Ctrl+wheel / Ctrl+= / Ctrl+- to zoom a tab
-- Outline sidebar (F9) built from the headings, tracking where you are
+- Sidebar (F9) with two tabs:
+  - **Outline**, built from the headings, tracking where you are
+  - **Files**: open a folder (Ctrl+Shift+O, drag one onto the window, or
+    `yamr <folder>`) to browse its Markdown files as a tree, with a filter
+    box (type, then Enter opens the first match). `.git`, `node_modules`,
+    dot-folders and folders without Markdown are left out; the tree follows
+    changes on disk; the open folder is restored with your session, and
+    doubles as the wikilink search root
 - Links behave: `#heading` scrolls (GitHub-style anchors, so README links
   work), `other.md#section` opens the file in a tab at that section, web
   links go to your browser, other files to their default app; hovering
@@ -138,6 +146,7 @@ cmake --build build
 | Key | Action |
 |---|---|
 | Ctrl+O | Open file(s) |
+| Ctrl+Shift+O | Open folder (Files sidebar) |
 | Ctrl+P | Print |
 | Ctrl+Shift+E | Export as PDF |
 | Ctrl+W | Close tab |
@@ -145,7 +154,7 @@ cmake --build build
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Alt+Left / Alt+Right | Back / forward |
 | F5 | Reload |
-| F9 | Toggle outline |
+| F9 | Toggle sidebar (outline / files) |
 | Ctrl+U | View source |
 | F11 / Esc | Full screen / exit full screen |
 | Ctrl+, | Preferences |

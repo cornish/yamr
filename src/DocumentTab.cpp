@@ -1,4 +1,5 @@
 #include "DocumentTab.h"
+#include "MarkdownFiles.h"
 #include "MarkdownView.h"
 
 #include <QAbstractTextDocumentLayout>
@@ -35,16 +36,6 @@ constexpr qreal kZoomFactor = 1.1;
 
 constexpr int kRenderedColumnChars = 100;
 constexpr int kRawColumnChars = 100;
-
-const QStringList &markdownSuffixes()
-{
-    static const QStringList suffixes = {
-        QStringLiteral("md"), QStringLiteral("markdown"), QStringLiteral("mdown"),
-        QStringLiteral("mkd"), QStringLiteral("mkdn"), QStringLiteral("mdwn"),
-        QStringLiteral("mdx"), QStringLiteral("mdtxt"), QStringLiteral("mdtext"),
-    };
-    return suffixes;
-}
 
 QString monoFamily()
 {
@@ -388,14 +379,24 @@ void DocumentTab::openWikilink(const QString &target, const QString &heading)
     if (QFileInfo(here.filePath(fileName)).isFile()) {
         found = here.filePath(fileName);
     } else {
+        // Search root: an Obsidian vault around the note, else the folder
+        // open in the Files sidebar (when it contains the note), else the
+        // note's own folder.
         QDir root = here;
+        bool inVault = false;
         for (QDir up = here; ; ) {
             if (QFileInfo(up.filePath(QStringLiteral(".obsidian"))).isDir()) {
                 root = up;
+                inVault = true;
                 break;
             }
             if (!up.cdUp())
                 break;
+        }
+        if (!inVault && !m_workspaceRoot.isEmpty()) {
+            const QString ws = QDir::cleanPath(m_workspaceRoot) + QLatin1Char('/');
+            if (QDir::cleanPath(m_filePath).startsWith(ws, Qt::CaseInsensitive))
+                root = QDir(m_workspaceRoot);
         }
         // Match on the file name alone (a target may include folders), case-
         // insensitively, and give up after a bounded walk of a huge tree.

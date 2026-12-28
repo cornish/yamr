@@ -40,6 +40,9 @@ qt_add_executable(yamr
     src/MarkdownRenderer.cpp
     src/CodeHighlighter.h
     src/CodeHighlighter.cpp
+    src/FilesPanel.h
+    src/FilesPanel.cpp
+    src/MarkdownFiles.h
 )
 
 # Code block highlighting via KDE's KSyntaxHighlighting (LGPL; needs Qt

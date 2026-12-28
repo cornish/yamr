@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "DocumentTab.h"
+#include "FilesPanel.h"
 #include "MarkdownRenderer.h"
 #include "MarkdownView.h"
 
@@ -40,6 +41,7 @@
 #include <QStyle>
 #include <QStyleHints>
 #include <QTabBar>
+#include <QTabWidget>
 #include <QTextDocument>
 #include <QTimer>
 #include <QToolBar>
@@ -302,15 +304,37 @@ void MainWindow::createSidebar()
     });
     connect(m_outlineView, &QTreeWidget::itemActivated, m_outlineView, &QTreeWidget::itemClicked);
 
-    auto *sidebarDock = new QDockWidget(tr("Outline"), this);
-    sidebarDock->setObjectName(QStringLiteral("outlineDock"));
-    sidebarDock->setWidget(m_outlineView);
-    sidebarDock->setMinimumWidth(180);
+    m_filesPanel = new FilesPanel(this);
+    connect(m_filesPanel, &FilesPanel::fileActivated, this, [this](const QString &path) {
+        openFile(path);
+    });
+    connect(m_filesPanel, &FilesPanel::openFolderRequested, this, &MainWindow::openFolderDialog);
+    connect(m_filesPanel, &FilesPanel::openCurrentFileFolderRequested, this, [this] {
+        if (auto *tab = currentTab())
+            openFolder(QFileInfo(tab->filePath()).absolutePath());
+    });
+    connect(m_filesPanel, &FilesPanel::closeRequested, this, [this] { openFolder(QString()); });
+
+    m_sidebarTabs = new QTabWidget(this);
+    m_sidebarTabs->setDocumentMode(true);
+    m_sidebarTabs->addTab(m_outlineView, tr("Outline"));
+    m_sidebarTabs->addTab(m_filesPanel, tr("Files"));
+    // Which sidebar tab is showing is layout, like the dock itself: kept.
+    m_sidebarTabs->setCurrentIndex(QSettings().value(QStringLiteral("window/sidebarTab"), 0).toInt());
+    connect(m_sidebarTabs, &QTabWidget::currentChanged, this, [this](int index) {
+        QSettings().setValue(QStringLiteral("window/sidebarTab"), index);
+        syncOutlineSelection();
+    });
+
+    auto *sidebarDock = new QDockWidget(tr("Sidebar"), this);
+    sidebarDock->setObjectName(QStringLiteral("sidebarDock"));
+    sidebarDock->setWidget(m_sidebarTabs);
+    sidebarDock->setMinimumWidth(200);
     addDockWidget(Qt::LeftDockWidgetArea, sidebarDock);
     sidebarDock->hide();
 
     m_sidebarAction = sidebarDock->toggleViewAction();
-    m_sidebarAction->setText(tr("&Outline"));
+    m_sidebarAction->setText(tr("&Sidebar"));
     m_sidebarAction->setShortcut(QKeySequence(Qt::Key_F9));
     connect(m_sidebarAction, &QAction::toggled, this, [this](bool on) {
         if (on)
@@ -336,6 +360,8 @@ void MainWindow::createActions()
 
     m_openAction = make(tr("&Open..."), QKeySequence::Open,
                         [this] { openFileDialog(); }, themeIcon(QIcon::ThemeIcon::FolderOpen));
+    m_openFolderAction = make(tr("Open &Folder..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O),
+                              [this] { openFolderDialog(); });
     m_printAction = make(tr("&Print..."), QKeySequence::Print,
                          [this] { printDocument(); }, themeIcon(QIcon::ThemeIcon::DocumentPrint));
     m_exportPdfAction = make(tr("&Export as PDF..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E),
@@ -409,6 +435,7 @@ void MainWindow::createMenu()
 {
     m_mainMenu = new QMenu(this);
     m_mainMenu->addAction(m_openAction);
+    m_mainMenu->addAction(m_openFolderAction);
     m_recentMenu = m_mainMenu->addMenu(tr("Open &Recent"));
     m_recentMenu->setToolTipsVisible(true);
     connect(m_recentMenu, &QMenu::aboutToShow, this, &MainWindow::rebuildRecentMenu);
@@ -649,6 +676,12 @@ void MainWindow::openFile(const QString &filePath, const QString &fragment)
 {
     const QString canonical = QFileInfo(filePath).absoluteFilePath();
 
+    // A folder (dropped, or passed on the command line) goes to the sidebar.
+    if (QFileInfo(canonical).isDir()) {
+        openFolder(canonical);
+        return;
+    }
+
     // Already open: switch to it. One file, one tab, always.
     for (int i = 0; i < tabCount(); ++i) {
         if (tabAt(i)->filePath() == canonical) {
@@ -669,6 +702,7 @@ void MainWindow::openFile(const QString &filePath, const QString &fragment)
 
     tab->setBaseFontSize(textSize());
     tab->setAutoReload(autoReloadEnabled());
+    tab->setWorkspaceRoot(m_filesPanel->folder());
 
     connect(tab, &DocumentTab::historyChanged, this, [this, tab] {
         if (tab == currentTab())
@@ -745,6 +779,34 @@ void MainWindow::openFileDialog()
         openFile(file);
 }
 
+void MainWindow::openFolderDialog()
+{
+    QSettings settings;
+    QString startDir = m_filesPanel->folder();
+    if (startDir.isEmpty())
+        startDir = settings.value(QStringLiteral("session/lastOpenDir")).toString();
+    const QString folder = QFileDialog::getExistingDirectory(this, tr("Open Folder"), startDir);
+    if (!folder.isEmpty())
+        openFolder(folder);
+}
+
+void MainWindow::openFolder(const QString &path)
+{
+    const QString folder = path.isEmpty() ? QString() : QDir(path).absolutePath();
+    m_filesPanel->setFolder(folder);
+    for (int i = 0; i < tabCount(); ++i)
+        tabAt(i)->setWorkspaceRoot(folder);
+    if (!folder.isEmpty() && !m_restoringSession) {
+        // Opening a folder is asking to see it (a restored session keeps
+        // whatever sidebar layout it had).
+        if (!m_sidebarAction->isChecked())
+            m_sidebarAction->trigger(); // a dock's toggle action acts on trigger
+        m_sidebarTabs->setCurrentWidget(m_filesPanel);
+    }
+    // Like tabs: the session reflects the folder the moment it changes.
+    QSettings().setValue(QStringLiteral("session/folder"), folder);
+}
+
 void MainWindow::closeTab(int index)
 {
     DocumentTab *tab = tabAt(index);
@@ -791,6 +853,8 @@ void MainWindow::currentTabChanged(int index)
     syncSearchControls();
     syncRawAction();
     rebuildOutline();
+    m_filesPanel->setHasCurrentFile(hasDoc);
+    m_filesPanel->setCurrentFile(hasDoc ? tab->filePath() : QString());
 
     if (!hasDoc) {
         setWindowTitle(QStringLiteral("yamr"));
@@ -898,9 +962,12 @@ void MainWindow::saveSession()
 void MainWindow::restoreSession()
 {
     QSettings settings;
+    m_restoringSession = true;
+    const QString folder = settings.value(QStringLiteral("session/folder")).toString();
+    if (!folder.isEmpty() && QFileInfo(folder).isDir())
+        openFolder(folder);
     const QStringList files =
         settings.value(QStringLiteral("session/openFiles")).toStringList();
-    m_restoringSession = true;
     for (const QString &file : files) {
         if (QFileInfo::exists(file))
             openFile(file);

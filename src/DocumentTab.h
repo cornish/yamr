@@ -70,6 +70,10 @@ public:
     bool reload();
     void setAutoReload(bool enabled);
 
+    // The folder open in the Files sidebar, if any: wikilinks search it
+    // when the note isn't inside an Obsidian vault.
+    void setWorkspaceRoot(const QString &folder) { m_workspaceRoot = folder; }
+
     // A fresh light-themed copy of the content for printing / PDF export.
     // Parented to the view so images resolve; the caller deletes it.
     QTextDocument *createPrintDocument() const;
@@ -114,6 +118,7 @@ private:
     void applyHighlights();
 
     QString m_filePath;
+    QString m_workspaceRoot;
     bool m_valid = false;
     QByteArray m_source;
 
