@@ -1,6 +1,6 @@
 # md4c (vendored)
 
-Version 0.5.2, from https://github.com/mity/md4c (tag `release-0.5.2`).
+Version 0.6.0, from https://github.com/mity/md4c (tag `v0.6.0`).
 
 Only the parser is vendored: `md4c.c`, `md4c.h`, `entity.c`, `entity.h`,
 copied unmodified from `src/`. yamr does not use md4c's HTML renderer; it

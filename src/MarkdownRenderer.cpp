@@ -172,6 +172,10 @@ struct Renderer
     std::vector<size_t> listTagPos;
     std::vector<bool> listPatched;
 
+    // Open footnote definition: where it starts, so its back-links can go
+    // at the end of its last paragraph when it closes.
+    size_t footnoteDefStart = 0;
+
     explicit Renderer(const RenderTheme &t) : theme(t) {}
 
     void text(const char *s, size_t n) { out.append(s, n); }
@@ -361,6 +365,57 @@ struct Renderer
         }
         out += " />";
     }
+
+    // Footnotes, GitHub style: a superscript number links down to the note,
+    // and each note ends with ↩ links back up to every place citing it.
+    // Anchors are "fn-<id>" and "fnref-<id>-<n>", by md4c's numbering.
+    void footnoteRef(const MD_SPAN_FOOTNOTE_REF_DETAIL *d)
+    {
+        const std::string id = std::to_string(d->id);
+        out += "<sup><a name=\"fnref-" + id + "-" + std::to_string(d->ref_id)
+             + "\" href=\"#fn-" + id + "\">" + id + "</a></sup>";
+    }
+
+    void openFootnotes()
+    {
+        out += "<hr />\n<ol class=\"footnotes\">\n";
+        listTagPos.push_back(std::string::npos); // nested lists stay aligned
+        listPatched.push_back(true);
+    }
+
+    void closeFootnotes()
+    {
+        out += "</ol>\n";
+        listTagPos.pop_back();
+        listPatched.pop_back();
+    }
+
+    void openFootnoteDef(const MD_BLOCK_FOOTNOTE_DEF_DETAIL *d)
+    {
+        out += "<li><a name=\"fn-" + std::to_string(d->id) + "\"></a>";
+        footnoteDefStart = out.size();
+    }
+
+    void closeFootnoteDef(const MD_BLOCK_FOOTNOTE_DEF_DETAIL *d)
+    {
+        std::string back;
+        const std::string id = std::to_string(d->id);
+        for (unsigned n = 1; n <= d->ref_count; ++n) {
+            back += " <a href=\"#fnref-" + id + "-" + std::to_string(n) + "\">\xE2\x86\xA9";
+            if (d->ref_count > 1)
+                back += "<sup>" + std::to_string(n) + "</sup>";
+            back += "</a>";
+        }
+        // md4c's notes are inline content (one paragraph, no <p>), but
+        // should one end with a paragraph, keep the arrows on its last line.
+        const size_t lastP = out.rfind("</p>");
+        if (lastP != std::string::npos && lastP >= footnoteDefStart
+            && out.find_first_not_of(" \n", lastP + 4) == std::string::npos)
+            out.insert(lastP, back);
+        else
+            out += back;
+        out += "</li>\n";
+    }
 };
 
 const char *alignAttr(MD_ALIGN align)
@@ -452,6 +507,13 @@ int enterBlock(MD_BLOCKTYPE type, void *detail, void *userdata)
         r.out += ">";
         break;
     }
+    case MD_BLOCK_FOOTNOTE_DEF_SECTION: r.openFootnotes(); break;
+    case MD_BLOCK_FOOTNOTE_DEF:
+        r.openFootnoteDef(static_cast<MD_BLOCK_FOOTNOTE_DEF_DETAIL *>(detail));
+        break;
+    case MD_BLOCK_ADMONITION: // not enabled: yamr renders GitHub alerts itself
+    case MD_BLOCK_BLANK:      // not enabled
+        break;
     }
     return 0;
 }
@@ -488,6 +550,13 @@ int leaveBlock(MD_BLOCKTYPE type, void *detail, void *userdata)
     case MD_BLOCK_TR: r.text("</tr>\n"); break;
     case MD_BLOCK_TH: r.text("</th>"); break;
     case MD_BLOCK_TD: r.text("</td>"); break;
+    case MD_BLOCK_FOOTNOTE_DEF_SECTION: r.closeFootnotes(); break;
+    case MD_BLOCK_FOOTNOTE_DEF:
+        r.closeFootnoteDef(static_cast<MD_BLOCK_FOOTNOTE_DEF_DETAIL *>(detail));
+        break;
+    case MD_BLOCK_ADMONITION:
+    case MD_BLOCK_BLANK:
+        break;
     }
     return 0;
 }
@@ -533,6 +602,9 @@ int enterSpan(MD_SPANTYPE type, void *detail, void *userdata)
         ++r.linkDepth;
         break;
     }
+    case MD_SPAN_FOOTNOTE_REF:
+        r.footnoteRef(static_cast<MD_SPAN_FOOTNOTE_REF_DETAIL *>(detail));
+        break;
     default: break;
     }
     return 0;
@@ -685,6 +757,7 @@ QString MarkdownRenderer::styleSheet(const RenderTheme &theme)
                "td.alertbody { padding-left: 14px; }"
                ".remoteimg { color: %4; }"
                "pre.frontmatter { font-family: '%2'; color: %4; margin: 0; }"
+               "ol.footnotes { color: %4; }"
                "h1, h2, h3, h4, h5, h6 { margin-top: 18px; }")
         .arg(theme.link.name(), theme.monoFamily, theme.codeBackground.name(),
              theme.muted.name());
@@ -744,7 +817,10 @@ RenderResult MarkdownRenderer::render(const QByteArray &source, const RenderThem
 
     MD_PARSER parser = {};
     parser.abi_version = 0;
-    parser.flags = MD_DIALECT_GITHUB | MD_FLAG_WIKILINKS;
+    // md4c's own GitHub admonitions stay off: convertAlert() handles those
+    // (and is what the rest of the renderer's quote handling expects).
+    parser.flags = (MD_DIALECT_GITHUB | MD_FLAG_WIKILINKS | MD_FLAG_FOOTNOTES)
+                 & ~unsigned(MD_FLAG_ADMONITIONS);
     parser.enter_block = enterBlock;
     parser.leave_block = leaveBlock;
     parser.enter_span = enterSpan;

@@ -23,7 +23,8 @@ yamr's contract with you:
 - **Deterministic opening.** Every document opens the same way: rendered,
   at your default text size. No per-document mystery state.
 - **Closed means closed.** Session state is written the moment a tab is
-  opened or closed — never reconstructed from a snapshot at exit.
+  opened or closed — never reconstructed from a snapshot at exit. If yamr
+  didn't close properly, it asks before reopening the last tabs.
 - **One file, one tab.** Opening (or linking to) an already-open file
   switches to its tab.
 - **Single instance.** Double-clicking a `.md` file opens a tab in the
@@ -33,6 +34,23 @@ yamr's contract with you:
   phones home.
 - **Explicit memory, never spooky.** yamr remembers how far down each
   document you were (just that), and ☰ → Forget Reading Positions wipes it.
+
+## Download
+
+Get the latest build from [Releases](https://github.com/cornish/yamr/releases).
+
+| Platform | File | Notes |
+|---|---|---|
+| Windows | `yamr-X.Y.Z-windows-x64-setup.exe` | Installs for your user (no admin needed), adds Start menu entry and "Open with" for Markdown files |
+| Windows | `yamr-X.Y.Z-windows-x64-portable.zip` | Unzip anywhere and run `yamr.exe`; settings stay in a `data` folder beside it |
+| Linux | `yamr-X.Y.Z-linux-x86_64.AppImage` | `chmod +x` it and run; works on any distro from Ubuntu 22.04-era onward |
+| macOS | `yamr-X.Y.Z-macos.dmg` | Universal (Apple Silicon + Intel), macOS 13+; drag yamr to Applications |
+
+The builds aren't code-signed yet, so the first launch needs one extra click:
+
+- **Windows:** SmartScreen says "Windows protected your PC" → **More info** → **Run anyway**.
+- **macOS:** right-click (or Control-click) yamr in Applications → **Open** → **Open**.
+  Only needed once.
 
 ## Features
 
@@ -44,6 +62,9 @@ yamr's contract with you:
   has tagged code)
 - GitHub alerts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`,
   `[!CAUTION]`) as colored callouts
+- Footnotes (`text[^1]` … `[^1]: the note`): numbered, linked down to the
+  notes at the end and back up with ↩ (Alt+Left also returns). Each note is
+  a single paragraph, which may wrap over several lines
 - Local images including SVG, rendered sharp at the column width
 - Wikilinks: `[[Note]]`, `[[Note#Heading]]`, `[[Note|label]]`, found by
   name beside the file, then anywhere in its Obsidian vault (the nearest
@@ -86,12 +107,13 @@ yamr's contract with you:
 - Files are read into memory and closed, so yamr never locks a file your
   editor wants to rewrite
 
-Not (yet) supported: math, Mermaid diagrams, footnotes.
+Not (yet) supported: math, Mermaid diagrams, footnotes with more than one
+paragraph.
 
 ## Stack
 
 - C++17 / Qt 6 Widgets — `QTextBrowser` renders; no web engine
-- [md4c](https://github.com/mity/md4c) 0.5.2 (MIT), vendored in
+- [md4c](https://github.com/mity/md4c) 0.6.0 (MIT), vendored in
   `third_party/md4c`, parses; `src/MarkdownRenderer.cpp` writes HTML shaped
   for Qt's rich-text engine
 - [KSyntaxHighlighting](https://invent.kde.org/frameworks/syntax-highlighting)
