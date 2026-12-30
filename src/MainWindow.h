@@ -62,6 +62,8 @@ private:
     void syncSearchControls();
     void syncRawAction();
     void saveSession();
+    void openSessionFiles(const QStringList &files);
+    void offerCrashedSession(const QStringList &files);
     void addRecentFile(const QString &filePath);
     void rebuildRecentMenu();
     void reopenClosedTab();

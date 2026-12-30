@@ -58,6 +58,9 @@ constexpr int kMaxTabWidth = 240;
 constexpr qreal kDefaultTextSize = 11.0;
 const QString kRecentFilesKey = QStringLiteral("recent/files");
 const QString kAutoReloadKey = QStringLiteral("documents/autoReload");
+// Set while yamr runs, cleared on a clean exit. Still set at startup means
+// the last run crashed, quite possibly on one of the restored documents.
+const QString kRunningKey = QStringLiteral("session/running");
 const QString kTextSizeKey = QStringLiteral("view/textSize");
 
 // Settings key for a file's remembered reading position. Paths are hashed
@@ -979,18 +982,65 @@ void MainWindow::saveSession()
 void MainWindow::restoreSession()
 {
     QSettings settings;
+    QStringList files;
+    for (const QString &file :
+         settings.value(QStringLiteral("session/openFiles")).toStringList()) {
+        if (QFileInfo::exists(file))
+            files << file;
+    }
+    const bool crashed = settings.value(kRunningKey, false).toBool();
+    settings.setValue(kRunningKey, true);
+    settings.sync(); // must be on disk before any document can crash us
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [] {
+        QSettings().setValue(kRunningKey, false);
+    });
+
+    // The folder comes back either way: it's only a list of names.
     m_restoringSession = true;
     const QString folder = settings.value(QStringLiteral("session/folder")).toString();
     if (!folder.isEmpty() && QFileInfo(folder).isDir())
         openFolder(folder);
-    const QStringList files =
-        settings.value(QStringLiteral("session/openFiles")).toStringList();
-    for (const QString &file : files) {
-        if (QFileInfo::exists(file))
-            openFile(file);
+    m_restoringSession = false;
+
+    if (crashed && !files.isEmpty()) {
+        // A document that crashes yamr would otherwise crash every launch,
+        // since the session is saved the moment it opens. Ask once the
+        // window is up instead of restoring blindly (as yapr does).
+        QTimer::singleShot(0, this, [this, files] { offerCrashedSession(files); });
+        return;
     }
+    openSessionFiles(files);
+}
+
+void MainWindow::openSessionFiles(const QStringList &files)
+{
+    m_restoringSession = true;
+    for (const QString &file : files)
+        openFile(file);
     m_restoringSession = false;
     saveSession();
+}
+
+void MainWindow::offerCrashedSession(const QStringList &files)
+{
+    QStringList names;
+    for (const QString &file : files)
+        names << QStringLiteral("• ") + QFileInfo(file).fileName();
+    QMessageBox box(QMessageBox::Warning, tr("yamr"),
+                    tr("yamr did not close properly last time. One of the "
+                       "documents that was open may have caused it."),
+                    QMessageBox::NoButton, this);
+    box.setInformativeText(tr("Reopen these tabs?") + QStringLiteral("\n\n")
+                           + names.join(QLatin1Char('\n')));
+    QPushButton *reopen = box.addButton(tr("Reopen"), QMessageBox::AcceptRole);
+    QPushButton *skip = box.addButton(tr("Don't Reopen"), QMessageBox::RejectRole);
+    box.setDefaultButton(skip);
+    box.setEscapeButton(skip);
+    box.exec();
+    if (box.clickedButton() == reopen)
+        openSessionFiles(files);
+    else
+        saveSession(); // drop them from the session; they stay in Recent
 }
 
 void MainWindow::addRecentFile(const QString &filePath)
