@@ -73,6 +73,8 @@ private:
     void setFullScreen(bool on);
     void showTabContextMenu(const QPoint &pos);
     void showPreferences();
+    void showWelcome();
+    QAction *themeAction(Qt::ColorScheme scheme) const;
     void printDocument();
     void editFile(const QString &path, int line);
     void syncEditAction();
@@ -126,6 +128,9 @@ private:
     QAction *m_rawAction = nullptr;
     QAction *m_fullScreenAction = nullptr;
     QAction *m_reloadAction = nullptr;
+    QAction *m_systemThemeAction = nullptr;
+    QAction *m_lightThemeAction = nullptr;
+    QAction *m_darkThemeAction = nullptr;
     QAction *m_themeToggleAction = nullptr;
     QAction *m_preferencesAction = nullptr;
 

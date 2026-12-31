@@ -108,12 +108,14 @@ The builds aren't code-signed yet, so the first launch needs one extra click:
   edit, close others / to the right)
 - Files are read into memory and closed, so yamr never locks a file your
   editor wants to rewrite
+- A welcome dialog on first launch picks the theme, your editor and whether
+  to check for updates; all three can be changed later
 - Updates (☰ → Check for Updates): shows what's new in the latest release.
   The installed Windows version and the Linux AppImage update in one click
   (download, install, reopen with your tabs), after checking the download
   against the release's `SHA256SUMS.txt`; the portable zip and macOS open
-  the download page. The startup check is off until you turn it on in
-  Preferences
+  the download page. The startup check is off until you turn it on, in the
+  welcome dialog on first launch or in Preferences
 
 Not (yet) supported: math, Mermaid diagrams, footnotes with more than one
 paragraph.

@@ -43,10 +43,14 @@ qt_add_executable(yamr
     src/FilesPanel.h
     src/FilesPanel.cpp
     src/MarkdownFiles.h
+    src/EditorPicker.h
+    src/EditorPicker.cpp
     src/ExternalEditor.h
     src/ExternalEditor.cpp
     src/Updater.h
     src/Updater.cpp
+    src/WelcomeDialog.h
+    src/WelcomeDialog.cpp
 )
 
 # Code block highlighting via KDE's KSyntaxHighlighting (LGPL; needs Qt
