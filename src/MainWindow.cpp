@@ -4,6 +4,7 @@
 #include "FilesPanel.h"
 #include "MarkdownRenderer.h"
 #include "MarkdownView.h"
+#include "Updater.h"
 
 #include <QActionGroup>
 #include <QApplication>
@@ -266,6 +267,8 @@ MainWindow::MainWindow(QWidget *parent)
     m_stack->addWidget(m_emptyPage);
     setCentralWidget(m_stack);
 
+    m_updater = new Updater(this);
+
     createSidebar();
     createActions();
     createMenu();
@@ -294,6 +297,10 @@ MainWindow::MainWindow(QWidget *parent)
 
     m_renderedDark = paletteIsDark();
     currentTabChanged(-1);
+
+    // Opt-in (Preferences), at most daily, a moment after the window is up.
+    connect(m_updater, &Updater::message, this, [this](const QString &text) { showToast(text); });
+    QTimer::singleShot(3000, m_updater, &Updater::checkIfDue);
 }
 
 // ---------------------------------------------------------------------------
@@ -539,6 +546,7 @@ void MainWindow::createMenu()
         QSettings().remove(QStringLiteral("fileState"));
         showToast(tr("Remembered reading positions cleared."));
     });
+    m_mainMenu->addAction(tr("Check for &Updates..."), m_updater, &Updater::checkNow);
     m_mainMenu->addAction(tr("A&bout yamr"), this, [this] {
         QMessageBox::about(this, tr("About yamr"),
             tr("<b>yamr %1</b><br>yet another markdown reader.<br><br>"
@@ -1182,6 +1190,10 @@ void MainWindow::showPreferences()
         tr("Automatically &reload documents when they change on disk"), &dialog);
     autoReload->setChecked(autoReloadEnabled());
 
+    auto *checkUpdates = new QCheckBox(
+        tr("Check for &updates when yamr starts (asks GitHub at most once a day)"), &dialog);
+    checkUpdates->setChecked(Updater::startupCheckEnabled());
+
     auto *size = new QDoubleSpinBox(&dialog);
     size->setRange(7.0, 32.0);
     size->setDecimals(1);
@@ -1257,6 +1269,7 @@ void MainWindow::showPreferences()
     auto *layout = new QVBoxLayout(&dialog);
     dialog.setMinimumWidth(520);
     layout->addWidget(autoReload);
+    layout->addWidget(checkUpdates);
     layout->addLayout(form);
     layout->addStretch();
     layout->addWidget(buttons);
@@ -1267,6 +1280,7 @@ void MainWindow::showPreferences()
     QSettings settings;
     settings.setValue(kAutoReloadKey, autoReload->isChecked());
     settings.setValue(kTextSizeKey, size->value());
+    Updater::setStartupCheckEnabled(checkUpdates->isChecked());
     ExternalEditor::setCommand(editorCommand->text());
     syncEditAction();
     for (int i = 0; i < tabCount(); ++i) {

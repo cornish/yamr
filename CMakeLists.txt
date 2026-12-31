@@ -45,6 +45,8 @@ qt_add_executable(yamr
     src/MarkdownFiles.h
     src/ExternalEditor.h
     src/ExternalEditor.cpp
+    src/Updater.h
+    src/Updater.cpp
 )
 
 # Code block highlighting via KDE's KSyntaxHighlighting (LGPL; needs Qt
@@ -57,6 +59,13 @@ if(YAMR_SYNTAX_HIGHLIGHTING)
 endif()
 
 target_compile_definitions(yamr PRIVATE YAMR_VERSION="${PROJECT_VERSION}")
+
+# For testing the updater against a local feed (a JSON file shaped like
+# GitHub's releases/latest reply). Empty, the default, means GitHub.
+set(YAMR_UPDATE_FEED_URL "" CACHE STRING "Test-only override of the update feed URL")
+if(YAMR_UPDATE_FEED_URL)
+    target_compile_definitions(yamr PRIVATE UPDATE_FEED_URL="${YAMR_UPDATE_FEED_URL}")
+endif()
 
 # App icon, embedded for the window/taskbar at runtime. The PNGs are
 # generated from assets/yamr-icon.svg (see "Icon" in README.md).

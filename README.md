@@ -29,9 +29,11 @@ yamr's contract with you:
   switches to its tab.
 - **Single instance.** Double-clicking a `.md` file opens a tab in the
   existing window, not a new window.
-- **No network, ever.** Local images are shown; remote images appear as
-  their alt text (click to open in your browser). Opening a README never
-  phones home.
+- **No network unless you ask.** Local images are shown; remote images
+  appear as their alt text (click to open in your browser). Opening a
+  README never phones home. yamr goes online only to check for updates:
+  when you pick ☰ → Check for Updates, or once a day at startup if you
+  turn that on in Preferences.
 - **Explicit memory, never spooky.** yamr remembers how far down each
   document you were (just that), and ☰ → Forget Reading Positions wipes it.
 
@@ -106,6 +108,12 @@ The builds aren't code-signed yet, so the first launch needs one extra click:
   edit, close others / to the right)
 - Files are read into memory and closed, so yamr never locks a file your
   editor wants to rewrite
+- Updates (☰ → Check for Updates): shows what's new in the latest release.
+  The installed Windows version and the Linux AppImage update in one click
+  (download, install, reopen with your tabs), after checking the download
+  against the release's `SHA256SUMS.txt`; the portable zip and macOS open
+  the download page. The startup check is off until you turn it on in
+  Preferences
 
 Not (yet) supported: math, Mermaid diagrams, footnotes with more than one
 paragraph.
@@ -237,7 +245,9 @@ platforms on every push and pull request. To cut a release:
 2. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must
    match the CMake version, or CI fails before building anything.
 3. CI creates a **draft** release with the installer, portable zip,
-   AppImage, and dmg attached. Review the notes, then click **Publish**.
+   AppImage, dmg, and `SHA256SUMS.txt` attached. Review the notes, then
+   click **Publish**. Keep `SHA256SUMS.txt`: the in-app updater won't
+   install a download that isn't listed in it.
 
 ## License
 

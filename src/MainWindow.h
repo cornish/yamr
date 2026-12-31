@@ -13,6 +13,7 @@ class QTabWidget;
 class QTimer;
 class QToolBar;
 class QTreeWidget;
+class Updater;
 
 class MainWindow : public QMainWindow
 {
@@ -100,6 +101,7 @@ private:
 
     QTreeWidget *m_outlineView = nullptr;
     FilesPanel *m_filesPanel = nullptr;
+    Updater *m_updater = nullptr;
     QTabWidget *m_sidebarTabs = nullptr;
     QAction *m_sidebarAction = nullptr;
 
