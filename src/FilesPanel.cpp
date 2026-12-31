@@ -1,4 +1,5 @@
 #include "FilesPanel.h"
+#include "Icons.h"
 #include "MarkdownFiles.h"
 
 #include <QApplication>
@@ -18,7 +19,6 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QStackedWidget>
-#include <QStyle>
 #include <QThreadPool>
 #include <QTimer>
 #include <QToolButton>
@@ -121,7 +121,7 @@ FilesPanel::FilesPanel(QWidget *parent)
         m_folderLabel->setFont(bold);
         m_folderLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
         auto *close = new QToolButton(view);
-        close->setIcon(style()->standardIcon(QStyle::SP_TitleBarCloseButton));
+        close->setIcon(faIcon(QStringLiteral("xmark")));
         close->setAutoRaise(true);
         close->setToolTip(tr("Close folder"));
         connect(close, &QToolButton::clicked, this, &FilesPanel::closeRequested);
@@ -359,8 +359,8 @@ void FilesPanel::rebuildTree(const QStringList &files)
     m_fileItems.clear();
     m_folderItems.clear();
 
-    const QIcon folderIcon = style()->standardIcon(QStyle::SP_DirIcon);
-    const QIcon fileIcon = style()->standardIcon(QStyle::SP_FileIcon);
+    const QIcon folderIcon = faIcon(QStringLiteral("folder"));
+    const QIcon fileIcon = faIcon(QStringLiteral("file-lines"));
     const QDir base(m_folder);
 
     for (const QString &rel : files) {

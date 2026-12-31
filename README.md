@@ -78,7 +78,8 @@ The builds aren't code-signed yet, so the first launch needs one extra click:
   reading, so edits above you don't throw you around
 - A centered reading column that grows with the window; text size from
   Preferences, Ctrl+wheel / Ctrl+= / Ctrl+- to zoom a tab
-- Sidebar (F9) with two tabs:
+- Sidebar with two tabs. It slides away to a thin strip at the left edge
+  (« in its tab row, or F9) and back out (click the strip, or F9):
   - **Outline**, built from the headings, tracking where you are
   - **Files**: open a folder (Ctrl+Shift+O, drag one onto the window, or
     `yamr <folder>`) to browse its Markdown files as a tree, with a filter
@@ -128,6 +129,9 @@ paragraph.
   for Qt's rich-text engine
 - [KSyntaxHighlighting](https://invent.kde.org/frameworks/syntax-highlighting)
   (LGPL, KDE Frameworks 6) highlights code blocks
+- [Font Awesome Free](https://fontawesome.com) 7.3.1 icons (CC BY 4.0, by
+  Fonticons, Inc.; see `assets/fa/LICENSE.txt`), tinted to the theme, so the
+  toolbar looks the same on every platform
 - CMake + Ninja
 
 ## Building
@@ -197,7 +201,7 @@ cmake --build build
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Alt+Left / Alt+Right | Back / forward |
 | F5 | Reload |
-| F9 | Toggle sidebar (outline / files) |
+| F9 | Show or hide the sidebar (outline / files) |
 | Ctrl+U | View source |
 | Ctrl+E | Edit in your editor |
 | F11 / Esc | Full screen / exit full screen |

@@ -7,7 +7,10 @@ class FilesPanel;
 class QLabel;
 class QLineEdit;
 class QMenu;
+class QSplitter;
 class QStackedWidget;
+class QVariantAnimation;
+class SlidePanel;
 class QTabBar;
 class QTabWidget;
 class QTimer;
@@ -44,6 +47,9 @@ private:
     void createTabRow();
     void createToolbar();
     void createSidebar();
+    void createSlidingSidebar(QTabWidget *tabs, int minWidth);
+    void setSidebarOpen(bool open, bool animate);
+    void setSplitterSidebarWidth(int width);
 
     // Tabs: a QTabBar (in the top row) plus a QStackedWidget, linked through
     // tab data so the bar can be reordered freely.
@@ -106,6 +112,11 @@ private:
     FilesPanel *m_filesPanel = nullptr;
     Updater *m_updater = nullptr;
     QTabWidget *m_sidebarTabs = nullptr;
+    QSplitter *m_splitter = nullptr;
+    SlidePanel *m_sidebar = nullptr;
+    QVariantAnimation *m_sidebarAnimation = nullptr;
+    int m_sidebarWidth = 0; // set from the minimum, then remembered
+    int m_sidebarMinWidth = 0;
     QAction *m_sidebarAction = nullptr;
 
     QAction *m_openAction = nullptr;
