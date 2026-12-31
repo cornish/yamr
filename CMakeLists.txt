@@ -49,6 +49,8 @@ qt_add_executable(yamr
     src/ExternalEditor.cpp
     src/Updater.h
     src/Updater.cpp
+    src/BrandBanner.h
+    src/BrandBanner.cpp
     src/WelcomeDialog.h
     src/WelcomeDialog.cpp
 )

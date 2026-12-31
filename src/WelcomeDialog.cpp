@@ -1,4 +1,5 @@
 #include "WelcomeDialog.h"
+#include "BrandBanner.h"
 #include "EditorPicker.h"
 #include "Updater.h"
 
@@ -51,9 +52,9 @@ WelcomeDialog::WelcomeDialog(QWidget *parent) : QDialog(parent)
     setWindowTitle(tr("Welcome to %1").arg(app));
     setMinimumWidth(520);
 
-    auto *title = new QLabel(tr("Welcome to %1 %2").arg(app, QApplication::applicationVersion()), this);
+    auto *title = new QLabel(tr("Welcome!"), this);
     QFont titleFont = title->font();
-    titleFont.setPointSizeF(titleFont.pointSizeF() * 1.4);
+    titleFont.setPointSizeF(titleFont.pointSizeF() * 1.3);
     titleFont.setBold(true);
     title->setFont(titleFont);
     auto *intro = new QLabel(tr("A few choices before you start reading."), this);
@@ -113,7 +114,7 @@ WelcomeDialog::WelcomeDialog(QWidget *parent) : QDialog(parent)
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
-    auto *layout = new QVBoxLayout(this);
+    QVBoxLayout *layout = BrandBanner::install(this);
     layout->addWidget(title);
     layout->addWidget(intro);
     layout->addWidget(sectionLabel(tr("Theme"), this));

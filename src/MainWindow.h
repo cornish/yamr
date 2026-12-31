@@ -74,6 +74,7 @@ private:
     void showTabContextMenu(const QPoint &pos);
     void showPreferences();
     void showWelcome();
+    void showAbout();
     QAction *themeAction(Qt::ColorScheme scheme) const;
     void printDocument();
     void editFile(const QString &path, int line);

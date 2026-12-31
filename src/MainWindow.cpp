@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "BrandBanner.h"
 #include "DocumentTab.h"
 #include "EditorPicker.h"
 #include "ExternalEditor.h"
@@ -548,13 +549,7 @@ void MainWindow::createMenu()
         showToast(tr("Remembered reading positions cleared."));
     });
     m_mainMenu->addAction(tr("Check for &Updates..."), m_updater, &Updater::checkNow);
-    m_mainMenu->addAction(tr("A&bout yamr"), this, [this] {
-        QMessageBox::about(this, tr("About yamr"),
-            tr("<b>yamr %1</b><br>yet another markdown reader.<br><br>"
-               "Fast, predictable, no bloat.<br>"
-               "Built with Qt %2 and md4c. Licensed under the GPL-3.0.")
-                .arg(QApplication::applicationVersion(), QLatin1String(qVersion())));
-    });
+    m_mainMenu->addAction(tr("A&bout yamr"), this, [this] { showAbout(); });
     m_mainMenu->addSeparator();
     m_mainMenu->addAction(m_quitAction);
 
@@ -1246,6 +1241,49 @@ QAction *MainWindow::themeAction(Qt::ColorScheme scheme) const
     case Qt::ColorScheme::Dark: return m_darkThemeAction;
     default: return m_systemThemeAction;
     }
+}
+
+void MainWindow::showAbout()
+{
+#ifdef YAMR_HAVE_KSYNTAXHIGHLIGHTING
+    const QString credits = tr("Built with Qt %1, md4c and KSyntaxHighlighting.");
+#else
+    const QString credits = tr("Built with Qt %1 and md4c.");
+#endif
+    const QString homepage = QStringLiteral("github.com/cornish/yamr");
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("About yamr"));
+    QVBoxLayout *layout = BrandBanner::install(&dialog);
+    dialog.layout()->setSizeConstraint(QLayout::SetFixedSize);
+
+    auto *motto = new QLabel(tr("<b>Fast, predictable, no bloat.</b>"), &dialog);
+    auto *built = new QLabel(credits.arg(QLatin1String(qVersion())), &dialog);
+    built->setWordWrap(true);
+    auto *license = new QLabel(
+        tr("Free software under the GPL-3.0.")
+            + QStringLiteral("<br><a href=\"https://%1\">%1</a>").arg(homepage),
+        &dialog);
+    license->setOpenExternalLinks(true);
+    license->setTextInteractionFlags(Qt::TextBrowserInteraction);
+
+    constexpr int kCheckForUpdates = 2;
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    QPushButton *check = buttons->addButton(tr("Check for &Updates..."),
+                                            QDialogButtonBox::ActionRole);
+    connect(check, &QPushButton::clicked, &dialog, [&dialog] { dialog.done(kCheckForUpdates); });
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+    layout->addWidget(motto);
+    layout->addWidget(built);
+    layout->addSpacing(6);
+    layout->addWidget(license);
+    layout->addSpacing(12);
+    layout->addWidget(buttons);
+    buttons->button(QDialogButtonBox::Close)->setFocus();
+
+    if (dialog.exec() == kCheckForUpdates)
+        m_updater->checkNow();
 }
 
 void MainWindow::showWelcome()
