@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <rect x="16" y="16" width="992" height="992" rx="210" fill="#06174a"/>
-  <!-- page with folded corner -->
-  <path d="M250 150 H640 L790 300 V834 Q790 874 750 874 H250 Q210 874 210 834 V190 Q210 150 250 150 Z" fill="#fcf2e3"/>
-  <path d="M640 150 V260 Q640 300 680 300 H790 Z" fill="#e6d6bd"/>
-  <!-- markdown mark: M and down arrow -->
-  <polyline points="300,700 300,430 405,560 510,430 510,700" fill="none" stroke="#06174a" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="630" y1="430" x2="630" y2="600" stroke="#f05a28" stroke-width="62" stroke-linecap="round"/>
-  <polygon points="555,585 705,585 630,700" fill="#f05a28" stroke="#f05a28" stroke-width="20" stroke-linejoin="round"/>
+  <!-- page with folded corner, centered horizontally (x 222..802) -->
+  <path d="M262 150 H652 L802 300 V834 Q802 874 762 874 H262 Q222 874 222 834 V190 Q222 150 262 150 Z" fill="#fcf2e3"/>
+  <path d="M652 150 V260 Q652 300 692 300 H802 Z" fill="#e6d6bd"/>
+  <!-- markdown mark: M and down arrow, centered horizontally (x 289..735) -->
+  <polyline points="320,700 320,430 425,560 530,430 530,700" fill="none" stroke="#06174a" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="650" y1="430" x2="650" y2="600" stroke="#f05a28" stroke-width="62" stroke-linecap="round"/>
+  <polygon points="575,585 725,585 650,700" fill="#f05a28" stroke="#f05a28" stroke-width="20" stroke-linejoin="round"/>
 </svg>
